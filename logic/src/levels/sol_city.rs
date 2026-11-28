@@ -33,7 +33,7 @@
 //!   pens are fenced: the hilltop (fence posts at 142 and 151) and the east paddock
 //!   (173 to 201, the soil hut at its west end), each under a walkway (row 28 over the
 //!   hill, up from the girder at 132-137; row 32 over the paddock, over the hut's roof
-//!   and on to the gate);
+//!   and down past its east fence to the gate);
 //! - the service tunnels (rows 40-59): the generator's breaker at the west end (130).
 //!   Thrown, the fences come on: every loose dino is back in its pen, still roaming
 //!   but held there by the live fences, and the way through runs safe along the
@@ -74,7 +74,7 @@ static ROUTE: [(i32, i32); 35] = [
     (169, 31),
     (176, 29),
     (185, 31),
-    (204, 31),
+    (200, 31),
     (210, 35),
     (255, 29),
     (259, 26),
