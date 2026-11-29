@@ -36,13 +36,25 @@ with a boss.
    beaten: climb the containers and the crane onto the terminal's roof, drop in through
    the skylight, fight through the hall, and a wassie in a cosmonaut suit sends you into
    the portal. The first level made in GBA-Studio (`project/`).
-4. **Ethereum City** (playable in the studio ROM, unlocked by clearing Sol City): through
-   the Wormhole into a New York at dusk. The wassie comes out in the Wormhole building's
-   Ethereum City office, where **CL207** hands over the **Plasma Shield**. Then the
-   avenue: brownstones with fire escapes up to the roofs, walked by **Bad Cop** bots
-   behind riot shields. Down the subway stairs, along the platform over live track pits,
-   up a skyscraper floor by floor on steel girders, and out onto its roof, where
-   **BORED KONG**, a giant ape with a bored stare, sits on top of the town.
+4. **Ethereum City** (playable in the studio ROM, unlocked by clearing Sol City): "GOOD
+   MORNING, MAINNET". Through the Wormhole into New York on a sunny morning. The wassie
+   comes out in the Wormhole building's office, where **CL207** hands over the **Plasma
+   Shield** and the bad news: **BORED KONG** cut the power to his tower, and its doors
+   stay shut until someone flips the breaker down in the sewer. The city is open to
+   explore: Mainnet Avenue's shops (stand on the awnings), fire escapes up to the
+   rooftops' water towers and billboards, a penthouse stash behind a laser grid (or down
+   its skylight), the **Hot Dog Wassie**, Merge Plaza's park and the **Doorman** at the
+   tower's shut door; the subway (the **Degen Wassie** waits for the train to the moon on
+   MAINNET ST's bench, a parked train, live third rails, a grid over ROLLUP SQ's diamond
+   alcove); and under it the sewer, **THE DARK FOREST**: the **Old Miner**'s hub, a rig
+   yard of old GPU rigs (shoot them apart; some hide emeralds, one stack is a ladder),
+   the manhole's neck plugged by plasma crates, a far-west cave, and the gauntlet east to
+   the pump station's breaker. Kong's **laser grids** let the shield through for two
+   charges; pink **plasma crates** shrug off bolts but shatter at the shield's touch
+   (stand on top of one and it holds); **gas pumps** fill the shield back up. With the
+   power on, the shaft back up to the subway and the tower's basement open: up the tower
+   past **Bad Cop** bots, a last grid and a rig stack, and out onto the roof, where BORED
+   KONG, a giant ape with a bored stare, sits on top of the town.
 5. **Satoshi Canyon** (playable in the studio ROM, unlocked by clearing Ethereum City): the
    far west of Bitcoin, at sunset. Red-rock mesas and a butte to climb, a rope bridge
    high over the canyon floor, drones, sentry bots and Bad Cops. Then a small western
@@ -92,7 +104,8 @@ with a boss.
   order: the Badlands is open on a new file, and clearing a level opens the next. Each place
   shows how far the file has got there: a diamond with a teal tick (cleared), a glinting
   diamond (open, with a "!" when newly unlocked), a padlock (locked: the line under it says
-  which level to clear), or a steel "?" beacon (Ethereum City, coming soon). After a clear
+  which level to clear), or a steel "?" beacon (coming soon: in the code-drawn ROM, the
+  levels made in the studio: Sol City, Ethereum City and Satoshi Canyon). After a clear
   the wassie walks the road to the newly unlocked place. Left and Right move, A plays an
   open or cleared place, B goes back to the title. A cleared level can be replayed; replays
   bank no score and can't set a best. Every run saves to the file, at beacons and on clears.
@@ -238,11 +251,21 @@ The wassie's poses and effects follow the player sprite sheet there (`sprite-she
     The camera stays inside a room and cuts to the next at a doorway, where the screen goes
     black for a frame while the next room's tileset loads.
     Edit it in the studio; the tests and the route bot then play exactly what the ROM draws.
-  - Ethereum City is five rooms: `eth-office` (in the Wormhole building's tileset),
-    `eth-avenue`, `eth-subway`, `eth-tower` and `ape-roof`, in the `eth-brownstone`,
-    `eth-subway` and `eth-skyscraper` tilesets made with `tileset_generate`. New entity
-    types: `bad-cop` (map `z`), `emerald` (`i`, worth its `collectible` value in charges),
-    `cl207` (`I`, lines in its `talk` property, hands over the shield) and `ape-boss` (`B`).
+  - Ethereum City is seven rooms: `eth-office` (`eth-office-day` tileset), `eth-avenue`
+    and `eth-plaza` (`eth-brownstone-day`), `eth-subway` and `eth-sewer`
+    (`eth-underground`: a clean subway, plus the Solana Trenches' sewer tiles), `eth-tower`
+    and `ape-roof` (`eth-skyscraper-day`), all under the day sky and skyline. They were
+    laid out by `tools/eth-city-day/build-rooms.py` (tile-level plans autotiled with the
+    tilegen block layout, decor stamped from
+    `project/generated/tilesets/eth-day-manifest.json`; `--preview DIR` draws them
+    without the studio); running it again replaces those rooms, so edit them in the
+    studio now. Entity types: `bad-cop` (map `z`), `emerald` (`i`, worth its
+    `collectible` value in charges), `cl207` (`I`, lines in its `talk` property, hands
+    over the shield), `ape-boss` (`B`), `laser-grid` (`7`), `gas-pump` (`8`), the
+    breakable `gpu-rig` (`9`) and `plasma-crate` (`0`), the talking `hotdog-wassie`,
+    `doorman-wassie`, `degen-wassie` and `old-miner` (`c`), and decor only the ROM draws
+    (`pigeon`, `taxi`, `pedestrian`, `rat`, `bat`, `eth-flag`, `steam-vent`). The
+    sewer's `zoo-breaker` brings the power back for the tower's `power-gate`s.
     The shield is gear bit 14 of the file's part mask (`GEAR_SHIELD`, beside the jetpack's).
   - Satoshi Canyon is four rooms: `btc-canyon`, `btc-town`, `satoshi-mine` and
     `inscriber-vault`, in the `satoshi-canyon`, `satoshi-town` and `satoshi-mine` tilesets
@@ -427,6 +450,19 @@ every area of the Trenches, SAM's attacks and the exchange (`t2-*`).
     hum 0-3, hit 4-5) and `backgrounds/eth-city-sky.png` and `eth-city-skyline.png`
     (256x160). A sheet redrawn at the same size and frame layout drops straight in.
     (Its `sprites/emerald.png` and `sprites/shield-hud.png` are no longer used.)
+  - The daytime redesign's art, to redraw: the tilesets
+    `tilesets/eth-office-day.png`, `eth-brownstone-day.png`, `eth-skyscraper-day.png` and
+    `eth-underground.png` (tiles 0-159 keep the tilegen layout, decor stamps after them,
+    listed in `tilesets/eth-day-manifest.json`; the sewer rows are the Trenches' own
+    tiles) and `backgrounds/eth-day-sky.png` and `eth-day-skyline.png` (256x160), drawn by
+    `tools/eth-city-day/draw-tiles.py`; and the sprites drawn by
+    `tools/eth-city-day/draw-sprites.py`: `sprites/laser-grid.png` (16x16 pieces),
+    `gas-pump.png` (16x32: idle, fill), `gpu-rig.png` and `plasma-crate.png` (16x16;
+    `tools/block-sheen.py` derives `gpu-rig-sheen.png` and `plasma-crate-sheen.png`),
+    `eth-citizens.png` (32x32: the Hot Dog Wassie, Doorman, Degen Wassie and Old Miner,
+    idle and talking, and passers-by walking) with `eth-citizens-portrait.png` (32x32) on
+    `palettes/eth-citizens.png`, `pigeon.png`, `rat.png`, `bat.png`, `steam-puff.png`
+    (16x16), `eth-flag.png` (16x32) and `taxi.png` (64x32).
 - Drawn by `tools/emerald-shield-fence.py`, to redraw: `sprites/emerald-gem.png` (the
   diamond pickup recoloured in the shield's greens, 16x16: still 0, glint 1),
   `sprites/shield-icons.png` (the HUD's shield, 8x8: whole 0, half 1, spent 2) and

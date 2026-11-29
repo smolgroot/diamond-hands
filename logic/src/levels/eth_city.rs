@@ -1,28 +1,40 @@
-//! Level 4: Ethereum City, through the Wormhole from Sol City. A New York at dusk:
-//! brownstones and fire escapes, the subway, and midtown's towers, with a giant ape on
-//! the tallest of them. Sol City was Miami; this is Manhattan.
+//! Level 4: Ethereum City, through the Wormhole from Sol City. New York on a sunny
+//! morning: brownstones with shop awnings and fire escapes, a park, the subway, the sewer
+//! under it, and midtown's tallest tower with a giant ape on top. Sol City was Miami;
+//! this is Manhattan.
 //!
-//! The map is painted in GBA-Studio as five rooms (`project/studio/rooms/`: `eth-office`,
-//! `eth-avenue`, `eth-subway`, `eth-tower` and `ape-roof`), which `build.rs` stitches where
-//! they sit on the world map, as for Sol City. Each room is a camera zone. CL207's lines
-//! come from the `talk` property of the `cl207` entity. The avenue, the subway and the
-//! tower are drawn in tilesets made with the studio's `tileset_generate`; the office
-//! uses the Wormhole building's.
+//! The map is painted in GBA-Studio as seven rooms (`project/studio/rooms/`), laid out by
+//! `tools/eth-city-day/build-rooms.py` and stitched by `build.rs` where they sit on the
+//! world map. Each room is a camera zone. The citizens' lines come from the `talk`
+//! property of their entities. Bored Kong cut the tower's power: its doors are power
+//! gates, and the breaker that brings the power back is down in the sewer.
 //!
-//! The way through (rows 0-59 of one map, columns 0-329):
+//! The map (rows 0-99, columns 0-329):
 //!
-//! - the Wormhole building's office (columns 0-59, rows 0-39), where the wassie comes
-//!   out of the portal on the top floor. CL207 waits there and hands over the plasma
-//!   shield: it soaks up hits, a charge each, and green emeralds charge it back up. A
-//!   hole in the floor (34-43) drops to the lobby, whose door opens onto the avenue;
-//! - the avenue (60-179, rows 0-39): Bad Cop bots walk the beat behind riot shields
-//!   that stop bolts from the front, and lob canisters. Fire escapes zigzag up the
-//!   brownstones to the roofs, with emeralds and diamonds up there. At the east end, a
-//!   building walls the avenue off: the subway's stairs (162-167) go down in front of it;
-//! - the subway (150-269, rows 40-59): east along the platform, jumping the track pits
-//!   (the third rail is live), to the stairs up into the tower's basement;
-//! - the skyscraper (270-299, rows 0-59): up on steel girders, floor after floor, to the
-//!   top floor and out onto the roof;
+//! - the Wormhole building's office (columns 0-59, rows 0-39): the wassie comes out on
+//!   the top floor, where CL207 hands over the plasma shield and explains the city's
+//!   rules (laser grids take two charges to walk through, pink plasma crates shatter at
+//!   the shield's touch, gas pumps fill it up). The atrium drops to the lobby, whose door
+//!   opens on the avenue; a balcony opens on the rooftops; a stairwell goes down to the
+//!   building's own floor of the subway;
+//! - Mainnet Avenue (60-179) and Merge Plaza (180-269), rows 0-39: the street at row 37,
+//!   shops whose awnings hold a wassie, fire escapes up to the roofs, water towers and
+//!   billboards, a penthouse stash behind a grid (or down its skylight), the Hot Dog
+//!   Wassie, the park's terrace and fountain, two subway entrances (MAINNET ST, ROLLUP
+//!   SQ), a steaming manhole, and the Doorman at Kong Tower's shut front door;
+//! - the subway (0-269, rows 40-59): platforms at row 50 over the tracks at row 57, live
+//!   third rails in the pits, a parked train, the Degen Wassie on his bench, a grid over
+//!   a diamond alcove at ROLLUP SQ, and a maintenance door (GPU rigs to shoot, a plasma
+//!   crate to bump) over the shaft down to the sewer;
+//! - the sewer, THE DARK FOREST (0-269, rows 60-99): the hub with the Old Miner and his
+//!   gas pump; west, the rig yard (stacks of old GPU rigs, some hiding pickups, one the
+//!   only ladder to a cache), the manhole's neck plugged by a crate (bumped from below, a
+//!   way up to the street) and a far-west cave behind a grid; east, grid A, the sludge
+//!   channels and their crate door, grid B and the pump station with the breaker, whose
+//!   power gate opens a shaft back up to the subway's east end;
+//! - Kong Tower (270-299, rows 0-59): the basement (its gate opens with the power, a gas
+//!   pump), the lobby (the front door's gate), the mid floor (grid C, a stack of rigs)
+//!   and the top floor (a plasma-crate staircase to an emerald), out east onto the roof;
 //! - the roof (300-329, rows 0-19): BORED KONG's arena, one screen wide. Beating it
 //!   clears the level.
 
@@ -33,27 +45,49 @@ use crate::{
 
 include!(concat!(env!("OUT_DIR"), "/eth_city.rs"));
 
-/// The route bot's way through: to CL207, down the hole to the lobby, out along the
-/// avenue to the subway's stairs, east through the station over the track pits, up the
-/// tower's girders to the top floor, and out onto the roof.
-static ROUTE: [(i32, i32); 17] = [
-    (18, 15),
-    (40, 35),
-    (62, 35),
-    (160, 35),
-    (166, 53),
-    (264, 53),
-    (275, 53),
-    (289, 49),
-    (281, 45),
-    (284, 41),
-    (290, 37),
-    (281, 33),
-    (284, 29),
-    (290, 25),
-    (283, 21),
-    (274, 19),
-    (274, 15),
+/// The route bot's way through, (column, feet row): past CL207 (the shield), down the
+/// atrium and out along the avenue, down MAINNET ST's stairs, through the maintenance
+/// door (rigs, then a crate: 5 charges) down to the sewer hub (the pump: 6), east through
+/// grid A (4), the channels' crate door (3), grid B (1) to the breaker, through the power
+/// gate and up the shaft to the subway's east end, into the tower's basement (its pump:
+/// 6), up through the lobby, grid C (4) and the rigs to the top floor, and out onto the
+/// roof.
+static ROUTE: [(i32, i32); 35] = [
+    (20, 17),
+    (31, 36),
+    (56, 36),
+    (64, 36),
+    (100, 36),
+    (110, 39),
+    (121, 49),
+    (140, 49),
+    (146, 56),
+    (157, 74),
+    (167, 74),
+    (189, 74),
+    (192, 93),
+    (210, 93),
+    (215, 93),
+    (223, 87),
+    (228, 81),
+    (233, 74),
+    (243, 74),
+    (245, 74),
+    (255, 74),
+    (256, 68),
+    (260, 62),
+    (265, 56),
+    (279, 56),
+    (284, 56),
+    (285, 51),
+    (291, 46),
+    (293, 41),
+    (288, 36),
+    (279, 31),
+    (283, 26),
+    (290, 26),
+    (293, 21),
+    (296, 15),
 ];
 
 static MARKERS: Markers = Markers::scan(ROWS);
@@ -68,7 +102,7 @@ static BOSS_TALK: [Line; 4] = [
 
 pub static ETH_CITY: Level = Level {
     name: "ETHEREUM CITY",
-    subtitle: "THE CITY THAT NEVER SLEEPS",
+    subtitle: "GOOD MORNING, MAINNET",
     theme: Theme::EthCity,
     boss_name: "BORED KONG",
     boss_talk: &BOSS_TALK,

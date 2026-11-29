@@ -36,7 +36,7 @@
 //! | `X`  | left edge of the boss arena (any row) |
 //! | `B`  | the boss |
 //! | `x`  | a clay dino on the loose: charges; once the power is back it is home again, penned in by the fences (`6`) |
-//! | `e`, `c` | someone to talk to (the zookeeper, the cosmonaut wassie): their lines are [`Level::npcs`], in map order |
+//! | `e`, `c` | someone to talk to (the zookeeper, the cosmonaut wassie, Ethereum City's hot dog wassie, doorman, degen wassie and old miner): their lines are [`Level::npcs`], in map order |
 //! | `f`  | a boss's prisoner (Smolsnip): someone to talk to too, but only once the boss is beaten, and they pay a reward |
 //! | `w`  | the Wormhole portal: stepping in ends the level |
 //! | `h`  | a gate that stays shut until a terminal (`E`) brings the power back |
@@ -50,6 +50,9 @@
 //! | `4`  | a runaway mine cart: it rattles, then barrels down the rails at the wassie |
 //! | `5`  | a hostage (the Bitcoin Puppet): someone to talk to, in map order with the rest, once the Bad Cops guarding it are beaten; freed, it opens the gates (`h`) |
 //! | `6`  | a zoo fence post (its feet on the tile below): dead until a terminal (`E`) brings the power back, then a curtain as tall as a dino that no dino crosses and that shocks the wassie |
+//! | `7`  | a laser grid's emitter (its feet on the tile below): BORED KONG's plasma curtain, always live, from there up to the rock above (at most 20 tiles); it throws the wassie back with a shock, but the plasma shield phases through it for [`GRID_COST`](crate::world::GRID_COST) charges a crossing |
+//! | `8`  | a gas pump (its feet on the tile below): tops the plasma shield back up to full, as often as the wassie likes |
+//! | `9`, `0` | the bottom-left tile of a 2x2 block again, for Ethereum City: an old GPU mining rig to shoot apart, and a plasma-glass crate that bolts clank off and that only the plasma shield's bubble shatters (pushed into from the side or bumped from below, for a charge; stood on, it holds) |
 //!
 //! Studio levels (Sol City, Ethereum City, Satoshi Canyon) are painted in GBA-Studio; `build.rs`
 //! writes their rows in this legend.
@@ -136,8 +139,9 @@ pub enum Theme {
     /// Sol City on a Miami morning: the beach, the MagicEden dino zoo, the harbor and
     /// the Wormhole Bridge. Painted in GBA-Studio.
     SolCity,
-    /// Ethereum City, a New York at dusk: the Wormhole office, the avenue, the subway
-    /// and a skyscraper with an ape on its roof. Painted in GBA-Studio.
+    /// Ethereum City, a New York on a sunny morning: the Wormhole office, Mainnet Avenue
+    /// and Merge Plaza, the subway and the sewers under it, and a skyscraper with an ape
+    /// on its roof. Painted in GBA-Studio.
     EthCity,
     /// Satoshi Canyon, the far west of Bitcoin: the canyon, a western town and the
     /// Satoshi mines under it. Painted in GBA-Studio.

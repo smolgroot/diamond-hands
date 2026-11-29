@@ -1,7 +1,8 @@
 //! Checks every level's map for authoring mistakes, then plays it with the route bot.
 
 use diamond_hands_logic::{
-    Difficulty, Input, SCREEN_H, TILE, Tile, World, bot,
+    Difficulty, Events, Input, SCREEN_H, TILE, Tile, World, bot,
+    block::MAX_BLOCKS,
     boss::BossState,
     enemy::{ActorKind, MAX_ACTORS},
     keys,
@@ -45,6 +46,12 @@ fn maps_are_well_formed() {
             .filter(|&(c, _, _)| ActorKind::from_marker(c).is_some())
             .count();
         assert!(actors <= MAX_ACTORS, "{name}: {actors} actors");
+        // A block past the list's end would silently be left out.
+        let blocks = level
+            .markers()
+            .filter(|&(c, _, _)| matches!(ActorKind::from_marker(c), Some(ActorKind::Block(_))))
+            .count();
+        assert!(blocks <= MAX_BLOCKS, "{name}: {blocks} blocks, at most {MAX_BLOCKS}");
 
         if boss {
             let (arena_x, _) = level.find(b'X').unwrap();
@@ -65,7 +72,7 @@ fn maps_are_well_formed() {
 
         for (c, tx, ty) in level.markers() {
             assert_eq!(level.tile(tx, ty), Tile::Empty, "{name}: {} at ({tx},{ty}) is in rock", c as char);
-            let grounded = matches!(c, b'P' | b'C' | b'b' | b's' | b't' | b'B' | b'x' | b'e' | b'c' | b'w' | b'h' | b'm' | b'a' | b'f' | b'z' | b'I' | b'4' | b'5');
+            let grounded = matches!(c, b'P' | b'C' | b'b' | b's' | b't' | b'B' | b'x' | b'e' | b'c' | b'w' | b'h' | b'm' | b'a' | b'f' | b'z' | b'I' | b'4' | b'5' | b'7' | b'8');
             if grounded {
                 assert!(level.is_floor(tx, ty + 1), "{name}: {} at ({tx},{ty}) floats", c as char);
             }
@@ -145,6 +152,11 @@ fn bot_clears_every_level_in_god_mode() {
             let keys = bot.keys(&world, previous);
             world.step(&Input::from_keys(keys, previous));
             previous = keys;
+            // As the game does once someone has had their say: CL207 hands over the
+            // plasma shield, which the grids and crates on the way need.
+            if let Some(n) = world.npc_due.take() {
+                world.heard_out(n, &mut Events::default());
+            }
             if world.arena && reached_arena.is_none() {
                 reached_arena = Some(frame);
             }
@@ -159,6 +171,9 @@ fn bot_clears_every_level_in_god_mode() {
             assert!(world.diamonds > 0 && world.kills > 0);
             assert!(world.powered(), "{}: the power never came back", level.name);
             continue;
+        }
+        if level.find(b'I').is_some() {
+            assert!(world.has_shield(), "{}: CL207 never handed over the shield", level.name);
         }
         let arena = reached_arena.unwrap_or_else(|| {
             panic!(
@@ -386,7 +401,7 @@ fn the_trenches_hatch_holds_from_above() {
 fn studio_actors_start_clear_of_terrain() {
     for (index, level) in levels::ALL.iter().enumerate().filter(|(_, l)| l.studio) {
         let world = World::new(index as u8, Difficulty::Normal);
-        for a in world.placed_actors().iter().filter(|a| a.kind.is_enemy() || matches!(a.kind, ActorKind::Npc | ActorKind::Portal | ActorKind::Gate)) {
+        for a in world.placed_actors().iter().filter(|a| a.kind.is_enemy() || matches!(a.kind, ActorKind::Npc | ActorKind::Portal | ActorKind::Gate | ActorKind::Grid | ActorKind::Pump)) {
             let r = a.rect();
             let clips = (r.y.div_euclid(TILE)..=(r.bottom() - 1).div_euclid(TILE))
                 .any(|ty| (r.x.div_euclid(TILE)..=(r.right() - 1).div_euclid(TILE)).any(|tx| level.tile(tx, ty) == Tile::Solid));

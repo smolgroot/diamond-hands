@@ -7,6 +7,20 @@
       "sourceType": "github",
       "skillPath": "skills/game-designer/SKILL.md",
       "computedHash": "0e0bf184b568a9f5742670aa9f1bb95255cc07728ae2653b9ec71c840c17a8d1"
+    },
+    "pixel-art": {
+      "source": "omer-metin/skills-for-antigravity",
+      "commit": "e8dcf4e8737921a10088bd5c9eb65e81f74c051f",
+      "sourceType": "github",
+      "skillPath": "skills/pixel-art/SKILL.md",
+      "computedHash": "6d18ef7532d02ec7da5060245ac0cf66d0ae718888fa4c1bbe6c4ce5c475c9fe"
+    },
+    "pixel-art-sprites": {
+      "source": "omer-metin/skills-for-antigravity",
+      "commit": "e8dcf4e8737921a10088bd5c9eb65e81f74c051f",
+      "sourceType": "github",
+      "skillPath": "skills/pixel-art-sprites/SKILL.md",
+      "computedHash": "cabda30ca48ffd72abd378d93474b767476f10b7b479dac0b0603754dbe39ba5"
     }
   }
 }

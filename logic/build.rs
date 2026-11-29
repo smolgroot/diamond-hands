@@ -10,9 +10,13 @@
 //!
 //! A cell's character comes from its collision, resolved as the studio's build does (a
 //! painted override, else the frontmost tile that has a class). An entity becomes its
-//! marker on the cell its feet stand in. An entity with a `talk` property brings its
-//! lines: pages split by `|`, rows by a newline, and a page starting with `>` is the
-//! wassie's reply.
+//! marker on the cell its feet stand in (`MARKERS`), or, for a breakable block
+//! (`BLOCKS`), on its bottom-left cell. An entity of a speaking type (`SPEAKERS`) with a
+//! `talk` property brings its lines: pages split by `|`, rows by a newline, and a page
+//! starting with `>` is the wassie's reply. Decor (`DECOR`: Ethereum City's pigeons,
+//! taxis, passers-by, rats, bats, flags and steam vents) is the ROM's alone: it stays out
+//! of the map, so the rules, the tests and the route bot never see it. Any other entity
+//! type stops the build.
 //!
 //! The pickups' worth comes from the studio's behaviours: a diamond, a coin, a heal and an
 //! emerald (charges back in the plasma shield) are
@@ -27,7 +31,7 @@ use serde_json::Value;
 /// Levels made in the studio: the name of the generated module, and its rooms.
 const LEVELS: &[(&str, &[&str])] = &[
     ("sol_city", &["beach", "beach-tunnels", "crab-lair", "harbor", "jurassic-zoo", "service-tunnels", "marina", "wormhole-hq"]),
-    ("eth_city", &["eth-office", "eth-avenue", "eth-subway", "eth-tower", "ape-roof"]),
+    ("eth_city", &["eth-office", "eth-avenue", "eth-plaza", "eth-subway", "eth-sewer", "eth-tower", "ape-roof"]),
     ("satoshi_canyon", &["btc-canyon", "btc-town", "satoshi-mine", "inscriber-vault"]),
 ];
 
@@ -67,18 +71,116 @@ const MARKERS: &[(&str, u8)] = &[
     ("btc-puppet", b'5'),
     ("inscriber", b'B'),
     ("zoo-fence", b'6'),
+    ("laser-grid", b'7'),
+    ("gas-pump", b'8'),
+    ("hotdog-wassie", b'c'),
+    ("doorman-wassie", b'c'),
+    ("degen-wassie", b'c'),
+    ("old-miner", b'c'),
 ];
 
 /// Breakable blocks: entity type to the marker of its bottom-left tile. A block is 16x16
 /// pixels with its feet at the middle of its bottom edge, on the 8 px grid, over 2x2
 /// cells of air; only its marker goes in the map, since it moves (see `src/block.rs`).
-const BLOCKS: &[(&str, u8)] = &[("sand-block", b'n'), ("dock-crate", b'u'), ("soil-block", b'y'), ("brick-block", b'1'), ("ore-block", b'2')];
+const BLOCKS: &[(&str, u8)] = &[
+    ("sand-block", b'n'),
+    ("dock-crate", b'u'),
+    ("soil-block", b'y'),
+    ("brick-block", b'1'),
+    ("ore-block", b'2'),
+    ("gpu-rig", b'9'),
+    ("plasma-crate", b'0'),
+];
+
+/// Entity types only the ROM draws, for life in the streets: no marker, nothing in the
+/// map. The ROM reads their props (`span`, `speed`, `look`, ...) from the rooms itself.
+const DECOR: &[&str] = &["pigeon", "taxi", "pedestrian", "rat", "bat", "eth-flag", "steam-vent"];
 
 /// The pickups whose worth the game reads from their type's `collectible` behaviour.
 const PICKUPS: &[&str] = &["diamond", "coin", "heal", "emerald"];
 
 /// The speaker of an entity type's lines.
-const SPEAKERS: &[(&str, &str)] = &[("zookeeper", "Keeper"), ("cosmo-wassie", "Cosmo"), ("smolsnip", "Smolsnip"), ("cl207", "Cl207"), ("btc-puppet", "Puppet")];
+const SPEAKERS: &[(&str, &str)] = &[
+    ("zookeeper", "Keeper"),
+    ("cosmo-wassie", "Cosmo"),
+    ("smolsnip", "Smolsnip"),
+    ("cl207", "Cl207"),
+    ("btc-puppet", "Puppet"),
+    ("hotdog-wassie", "Vendor"),
+    ("doorman-wassie", "Doorman"),
+    ("degen-wassie", "Degen"),
+    ("old-miner", "Miner"),
+];
+
+/// What an entity type is to `logic`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Placing {
+    /// A breakable block: the marker of its bottom-left cell.
+    Block(u8),
+    /// A marker on the cell its feet stand in.
+    Marker(u8),
+    /// Decor the ROM alone draws: nothing in the map.
+    Decor,
+}
+
+/// How entity type `kind`, in room `id`, goes into the map.
+fn placing(id: &str, kind: &str) -> Placing {
+    if DECOR.contains(&kind) {
+        return Placing::Decor;
+    }
+    if let Some(&(_, marker)) = BLOCKS.iter().find(|b| b.0 == kind) {
+        return Placing::Block(marker);
+    }
+    let &(_, marker) = MARKERS.iter().find(|m| m.0 == kind).unwrap_or_else(|| panic!("{id}: entity type {kind} has no marker"));
+    Placing::Marker(marker)
+}
+
+/// Puts `entity` of room `id`, whose top-left cell is `(left, top)` in `map`, in the
+/// map. Returns the cell of its marker if it stands on one, as (col, row): a block
+/// covers its 2x2 cells (only the bottom-left one holds its marker) and decor nothing.
+fn mark(id: &str, entity: &Value, left: usize, top: usize, map: &mut [Vec<u8>]) -> Option<(usize, usize)> {
+    let kind = entity["type"].as_str().unwrap();
+    let (x, y) = (entity["x"].as_i64().unwrap(), entity["y"].as_i64().unwrap());
+    match placing(id, kind) {
+        Placing::Decor => None,
+        Placing::Block(marker) => {
+            assert!(x % 8 == 0 && y % 8 == 0, "{id}: {kind} at {x},{y} is off the 8 px grid");
+            let (col, row) = (left + (x as usize - 8) / 8, top + (y as usize - 16) / 8);
+            for (dy, dx) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+                let cell = &mut map[row + dy][col + dx];
+                assert_eq!(*cell, b'.', "{id}: {kind} at {x},{y} overlaps a cell that isn't air ({})", *cell as char);
+                if (dy, dx) == (1, 0) {
+                    *cell = marker;
+                }
+            }
+            None
+        }
+        Placing::Marker(marker) => {
+            let (col, row) = (left + x.div_euclid(8) as usize, top + (y - 1).div_euclid(8) as usize);
+            let cell = &mut map[row][col];
+            assert_eq!(*cell, b'.', "{id}: {kind} at {x},{y} stands in a cell that isn't air ({})", *cell as char);
+            *cell = marker;
+            Some((col, row))
+        }
+    }
+}
+
+/// Run on every build: decor stays out of the map, while a marker and a block beside
+/// it go in, and no decor type is also a marker or a block.
+fn check_decor_is_skipped() {
+    let entity = |kind: &str, x: i64, y: i64| serde_json::json!({ "type": kind, "x": x, "y": y, "props": {} });
+    let mut map = vec![vec![b'.'; 6]; 4];
+    for &kind in DECOR {
+        assert!(!MARKERS.iter().any(|m| m.0 == kind) && !BLOCKS.iter().any(|b| b.0 == kind), "{kind} is decor and has a marker too");
+        assert_eq!(placing("self-check", kind), Placing::Decor);
+        assert_eq!(mark("self-check", &entity(kind, 12, 16), 0, 0, &mut map), None);
+    }
+    assert!(map.iter().flatten().all(|&c| c == b'.'), "decor left a mark in the map");
+    assert_eq!(mark("self-check", &entity("diamond", 4, 16), 0, 0, &mut map), Some((0, 1)));
+    assert_eq!(mark("self-check", &entity("plasma-crate", 32, 32), 0, 0, &mut map), None);
+    let rows: Vec<String> = map.iter().map(|r| String::from_utf8(r.clone()).unwrap()).collect();
+    assert_eq!(rows, ["......", "o.....", "......", "...0.."], "a marker where its feet stand, a block at its bottom-left cell");
+}
 
 fn read(path: &PathBuf) -> Value {
     println!("cargo:rerun-if-changed={}", path.display());
@@ -109,6 +211,7 @@ fn worth_of(project: &Value, kind: &str) -> i64 {
 }
 
 fn main() {
+    check_decor_is_skipped();
     let studio = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../project/studio");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let project = read(&studio.join("project.json"));
@@ -196,25 +299,9 @@ fn main() {
             // People, in map order (row by row) as `logic` numbers them: (row, col, lines).
             for entity in room["entities"].as_array().unwrap() {
             let kind = entity["type"].as_str().unwrap();
-            if let Some(&(_, marker)) = BLOCKS.iter().find(|b| b.0 == kind) {
-                let (x, y) = (entity["x"].as_i64().unwrap(), entity["y"].as_i64().unwrap());
-                assert!(x % 8 == 0 && y % 8 == 0, "{id}: {kind} at {x},{y} is off the 8 px grid");
-                let (col, row) = (left + (x as usize - 8) / 8, top + (y as usize - 16) / 8);
-                for (dy, dx) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
-                    let cell = &mut map[row + dy][col + dx];
-                    assert_eq!(*cell, b'.', "{id}: {kind} at {x},{y} overlaps a cell that isn't air ({})", *cell as char);
-                    if (dy, dx) == (1, 0) {
-                        *cell = marker;
-                    }
-                }
+            let Some((col, row)) = mark(id, entity, left, top, &mut map) else {
                 continue;
-            }
-            let &(_, marker) = MARKERS.iter().find(|m| m.0 == kind).unwrap_or_else(|| panic!("{id}: entity type {kind} has no marker"));
-            let (x, y) = (entity["x"].as_i64().unwrap(), entity["y"].as_i64().unwrap());
-            let (col, row) = (left + x.div_euclid(8) as usize, top + (y - 1).div_euclid(8) as usize);
-            let cell = &mut map[row][col];
-            assert_eq!(*cell, b'.', "{id}: {kind} at {x},{y} stands in a cell that isn't air ({})", *cell as char);
-            *cell = marker;
+            };
             if let Some(&type_worth) = worth.get(kind)
                 && let Some(own) = entity["props"].get("value").and_then(Value::as_i64)
                 && own != type_worth

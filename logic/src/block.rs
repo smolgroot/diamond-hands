@@ -1,8 +1,11 @@
 //! Blocks the wassie can shoot apart: sand on the beach, crates on the dock, soil in
-//! the zoo, adobe bricks in Satoshi Canyon's town and gold ore in its mines.
+//! the zoo, adobe bricks in Satoshi Canyon's town and gold ore in its mines, and old GPU
+//! mining rigs in Ethereum City. Ethereum City's plasma-glass crates are blocks too, but
+//! bolts clank off them: only the plasma shield's bubble shatters one (see
+//! [`BlockLook::shot_proof`] and `World`'s crate rule).
 //!
 //! A block is a 16x16 solid that moves: the map only holds its marker (`n`, `u`, `y`,
-//! `1` or `2`, air like any marker) at its bottom-left tile, and [`Map`] lays the blocks
+//! `1`, `2`, `9` or `0`, air like any marker) at its bottom-left tile, and [`Map`] lays the blocks
 //! still standing over the map wherever they are now. Each one is also an actor
 //! ([`crate::enemy::ActorKind::Block`]), drawn as a sprite since the background can't
 //! change under it, and kept broken through a respawn or a saved game by the run's
@@ -41,6 +44,12 @@ pub enum BlockLook {
     Brick,
     /// A block of gold ore in the Satoshi mines.
     Ore,
+    /// An old GPU mining rig, left over from proof of work, in Ethereum City.
+    Rig,
+    /// A pink plasma-glass crate in Ethereum City: bolts and beams clank off it, and
+    /// the plasma shield's bubble shatters it for a charge, pushed into from the side or
+    /// bumped from below. Stood on, it is a step like any block.
+    Plasma,
 }
 
 impl BlockLook {
@@ -52,17 +61,28 @@ impl BlockLook {
             b'y' => BlockLook::Soil,
             b'1' => BlockLook::Brick,
             b'2' => BlockLook::Ore,
+            b'9' => BlockLook::Rig,
+            b'0' => BlockLook::Plasma,
             _ => return None,
         })
     }
 
-    /// Shots it takes to break: one laser bolt does 1, a charged beam more.
+    /// Shots it takes to break: one laser bolt does 1, a charged beam more. A plasma
+    /// crate takes no shots at all ([`BlockLook::shot_proof`]): one bump of the shield
+    /// breaks it.
     pub fn hp(self) -> i32 {
         match self {
+            BlockLook::Plasma => 1,
             BlockLook::Sand | BlockLook::Brick => 2,
-            BlockLook::Soil | BlockLook::Ore => 3,
+            BlockLook::Soil | BlockLook::Ore | BlockLook::Rig => 3,
             BlockLook::Crate => 4,
         }
+    }
+
+    /// Bolts and beams clank off it without a scratch: only the plasma shield's bubble
+    /// breaks it.
+    pub fn shot_proof(self) -> bool {
+        matches!(self, BlockLook::Plasma)
     }
 }
 

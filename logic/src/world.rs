@@ -74,6 +74,8 @@ const CAMERA_BAND_Y: (i32, i32) = (56, 100);
 /// How fast the camera pans to another storey of a level built in storeys, in pixels
 /// a frame: faster than the wassie falls.
 const CAMERA_PAN: i32 = 10;
+/// How far the camera slides per frame, each way, from one camera zone to the next.
+const ZONE_PAN: i32 = 6;
 /// How far from the elevator's car its terminal may stand for the car's call button
 /// to work it, in pixels. A terminal further off (a breaker somewhere else) has to be
 /// switched on where it stands.
@@ -90,6 +92,9 @@ pub const SHIELD_MAX: u8 = 6;
 /// Frames the wassie blinks after the shield soaks up a hit, and the bubble flashes.
 pub const SHIELD_INVULN: u16 = 40;
 pub const SHIELD_FLASH: u8 = 12;
+/// Charges the plasma shield spends to phase through one of BORED KONG's laser grids,
+/// once a crossing.
+pub const GRID_COST: u8 = 2;
 
 /// The plasma cells in a part mask, without the gear bits.
 pub fn cells(parts: u16) -> u16 {
@@ -227,6 +232,10 @@ impl Events {
     pub const BLOCKED: Events = Events(1 << 32);
     /// THE INSCRIBER's Laser Eyes fired.
     pub const ZAP: Events = Events(1 << 33);
+    /// The plasma shield phased through a laser grid (with [`Events::SHIELD`]).
+    pub const GRID: Events = Events(1 << 34);
+    /// A gas pump topped the plasma shield back up.
+    pub const PUMP: Events = Events(1 << 35);
 
     pub fn contains(self, other: Events) -> bool {
         self.0 & other.0 == other.0 && other.0 != 0
@@ -426,6 +435,8 @@ pub struct World {
     pub camera_y: i32,
     /// The camera zone ([`Level::zones`]) the camera is kept in; `None` in a level without zones.
     pub zone: Option<usize>,
+    /// The camera is still sliding into [`World::zone`] after a doorway.
+    pub zone_pan: bool,
     /// Where the camera's top settles in the boss arena.
     pub arena_y: i32,
     /// The level hides the jetpack: the wassie starts without it.
@@ -448,6 +459,9 @@ pub struct World {
     pub shield: u8,
     /// Frames left of the bubble's flash after it soaked up a hit.
     pub shield_flash: u8,
+    /// The actor slot of the laser grid the shield has paid to cross: the wassie passes
+    /// freely until it is out of that curtain.
+    pub grid_pass: Option<u8>,
     pub kills: u32,
     pub lift: Option<Lift>,
     /// Someone has words for the wassie: their number among the level's people.
@@ -498,7 +512,7 @@ impl World {
                     // that never breaks.
                     continue;
                 }
-                actors[count] = Actor::spawn(kind, tx, ty);
+                actors[count] = Actor::spawn_in(level, kind, tx, ty);
                 count += 1;
             }
         }
@@ -542,6 +556,7 @@ impl World {
             camera_x: 0,
             camera_y: 0,
             zone: None,
+            zone_pan: false,
             arena_y: 0,
             jetpack_here: jetpack,
             checkpoint: start,
@@ -554,6 +569,7 @@ impl World {
             parts: 0,
             shield: 0,
             shield_flash: 0,
+            grid_pass: None,
             kills: 0,
             lift,
             npc_due: None,
@@ -795,8 +811,10 @@ impl World {
         let walk;
         let input = if self.walk_in { walk = self.walk_in_keys(); &walk } else { input };
 
-        self.player.update(input, &Map { level: self.level, blocks: &self.blocks }, &mut events);
+        let contacts = self.player.update(input, &Map { level: self.level, blocks: &self.blocks }, &mut events);
         self.hold_gates();
+        self.cross_grids(&mut events);
+        self.bubble_crates(input, &contacts, &mut events);
         if self.player.hovering && self.frames % PUFF_EVERY == 0 {
             let r = self.player.body.rect();
             self.fx.spawn(FxKind::Puff, r.centre_x() - self.player.facing * 9, r.bottom() - 4);
@@ -862,11 +880,14 @@ impl World {
                         (br.centre_x() - c.centre_x()).abs() <= CELL_REACH.0 && (br.bottom() - c.bottom()).abs() <= CELL_REACH.1
                     })
                 };
+                // A plasma crate: no shot so much as scratches it.
+                let shot_proof = |b: usize| matches!(self.actors[self.blocks.slots()[b] as usize].kind, ActorKind::Block(look) if look.shot_proof());
                 let block = self.blocks.at_px(r.centre_x(), r.centre_y());
                 if let Some(b) = block
-                    && held_cell(b)
+                    && (held_cell(b) || shot_proof(b))
                 {
-                    // A hostage's cell, while its guards stand: the bolt clanks off.
+                    // A hostage's cell, while its guards stand, or a plasma crate: the
+                    // bolt clanks off.
                     self.fx.spawn(FxKind::Sparks, r.centre_x(), r.centre_y());
                     events.insert(Events::BLOCKED);
                 } else if let Some(b) = block
@@ -1120,6 +1141,84 @@ impl World {
             }
             return;
         }
+    }
+
+    /// BORED KONG's laser grids. With [`GRID_COST`] charges in the plasma shield, the
+    /// wassie phases through a curtain, paying once a crossing (the charges go straight
+    /// from the shield, so god mode pays too). Without, it is thrown back out the side
+    /// it came in by, shocked unless still blinking from the last jolt.
+    fn cross_grids(&mut self, events: &mut Events) {
+        let r = self.player.body.rect();
+        if let Some(slot) = self.grid_pass {
+            if self.actors[slot as usize].rect().overlaps(&r) {
+                return;
+            }
+            self.grid_pass = None;
+        }
+        let Some(i) = (0..self.used).find(|&i| {
+            let a = &self.actors[i];
+            a.kind == ActorKind::Grid && a.alive && a.rect().overlaps(&r)
+        }) else {
+            return;
+        };
+        let g = self.actors[i].rect();
+        if self.has_shield() && self.shield >= GRID_COST {
+            self.shield -= GRID_COST;
+            self.shield_flash = SHIELD_FLASH;
+            self.grid_pass = Some(i as u8);
+            self.fx.spawn(FxKind::Sparks, g.centre_x(), r.centre_y());
+            events.insert(Events::SHIELD);
+            events.insert(Events::GRID);
+            return;
+        }
+        let body = &mut self.player.body;
+        if r.centre_x() < g.centre_x() {
+            body.x_fx = (g.x - r.w - 1) * FX;
+            body.vx_fx = body.vx_fx.min(0);
+        } else {
+            body.x_fx = (g.right() + 1) * FX;
+            body.vx_fx = body.vx_fx.max(0);
+        }
+        if self.player.invuln == 0 && self.knock_player(SPIKE_DAMAGE, g.centre_x(), true, events) {
+            events.insert(Events::SHOCK);
+        }
+    }
+
+    /// The plasma shield's bubble against Ethereum City's plasma-glass crates: pushing
+    /// into one's side, or bumping it from below on the way up, shatters it for a
+    /// charge. Standing on one never does: it is a step. One a frame, and none while a
+    /// boss fight holds the blocks.
+    fn bubble_crates(&mut self, input: &Input, contacts: &crate::physics::Contacts, events: &mut Events) {
+        if !self.has_shield() || self.shield == 0 || self.blocks.is_empty() || self.player.hurt > 0 {
+            return;
+        }
+        if self.arena && !self.boss.is_beaten() {
+            return;
+        }
+        let r = self.player.body.rect();
+        let push = if self.player.grounded && input.plant() { 0 } else { input.dir_x() };
+        let side = Rect::new(r.x - 2, r.y, r.w + 4, r.h);
+        let head = Rect::new(r.x, r.y - 2, r.w, 2);
+        let rising = self.player.body.vy_fx < 0 || contacts.ceiling;
+        let hit = (0..self.blocks.len()).find(|&b| {
+            let look = self.actors[self.blocks.slots()[b] as usize].kind;
+            if self.blocks.is_broken(b) || self.blocks.falling(b) || look != ActorKind::Block(crate::block::BlockLook::Plasma) {
+                return false;
+            }
+            let br = self.blocks.rect(b);
+            let pushed = push != 0 && side.overlaps(&br) && (br.centre_x() - r.centre_x()).signum() == push;
+            let bumped = rising && head.overlaps(&br);
+            pushed || bumped
+        });
+        let Some(b) = hit else {
+            return;
+        };
+        self.shield -= 1;
+        self.shield_flash = SHIELD_FLASH;
+        let br = self.blocks.rect(b);
+        self.fx.spawn(FxKind::Sparks, (br.centre_x() + r.centre_x()) / 2, (br.centre_y() + r.centre_y()) / 2);
+        events.insert(Events::SHIELD);
+        self.break_block(b, events);
     }
 
     /// Runs the elevator. Returns true while the wassie rides it, when nothing else
@@ -1479,9 +1578,19 @@ impl World {
             self.camera_y += (self.arena_y - self.camera_y).clamp(-3, 3);
             return;
         }
-        // Through a doorway into another zone, the camera cuts there.
+        // Through a doorway into another zone, the camera slides over to it (the two
+        // rooms are one stitched map, so there is nothing to hide with a cut).
         if self.zone_now() != self.zone {
+            self.zone = self.zone_now();
+            self.zone_pan = self.zone.is_some();
+        }
+        if self.zone_pan {
+            let (x, y) = (self.camera_x, self.camera_y);
             self.snap_camera();
+            let (tx, ty) = (self.camera_x, self.camera_y);
+            self.camera_x = x + (tx - x).clamp(-ZONE_PAN, ZONE_PAN);
+            self.camera_y = y + (ty - y).clamp(-ZONE_PAN, ZONE_PAN);
+            self.zone_pan = (self.camera_x, self.camera_y) != (tx, ty);
             return;
         }
         let r = self.player.body.rect();
@@ -1795,7 +1904,19 @@ impl World {
                     self.fx.spawn(FxKind::Sparks, r.centre_x(), r.centre_y());
                     events.insert(Events::GEAR);
                 }
-                ActorKind::Terminal | ActorKind::Npc | ActorKind::Mentor | ActorKind::Portal | ActorKind::Gate | ActorKind::Block(_) => {}
+                ActorKind::Terminal | ActorKind::Npc | ActorKind::Mentor | ActorKind::Portal | ActorKind::Gate | ActorKind::Block(_) | ActorKind::Grid => {}
+                // A gas pump fills the plasma shield right back up, again and again.
+                ActorKind::Pump => {
+                    if self.parts & GEAR_SHIELD != 0 && self.shield < SHIELD_MAX {
+                        self.shield = SHIELD_MAX;
+                        self.shield_flash = SHIELD_FLASH;
+                        a.timer = enemy::PUMP_FILL_FRAMES;
+                        let r = a.rect();
+                        self.fx.spawn(FxKind::Glint, r.centre_x(), r.y + 6);
+                        self.fx.spawn(FxKind::Sparks, player.centre_x(), player.centre_y());
+                        events.insert(Events::PUMP);
+                    }
+                }
                 // A live zoo fence: thrown back out the side it came in by, shocked or
                 // not, so a wassie still blinking from the last jolt can't slip through.
                 ActorKind::Fence if power && !self.player.is_dead() => {
@@ -2019,6 +2140,7 @@ impl World {
         let hp = if self.player.hp > 0 { self.player.hp } else { MAX_HP };
         self.place_player(hp);
         self.player.invuln = crate::player::INVULN_FRAMES;
+        self.grid_pass = None;
         for a in self.actors[..self.used].iter_mut() {
             a.reset();
         }
@@ -3437,6 +3559,33 @@ mod tests {
         w
     }
 
+    /// Ethereum City with the wassie where it starts (`P`), wherever the map puts that.
+    fn eth_city_at_start() -> World {
+        let (tx, ty) = levels::get(3).find(b'P').expect("a start");
+        eth_city_on(tx, ty)
+    }
+
+    /// Touches only actor `i` of `w`, standing the wassie on it: everything else on the
+    /// map is out of the way for that one collision.
+    fn touch_only(w: &mut World, i: usize) -> Events {
+        let alive: alloc::vec::Vec<bool> = w.actors.iter().map(|a| a.alive).collect();
+        for (j, a) in w.actors.iter_mut().enumerate() {
+            a.alive = j == i && alive[j];
+        }
+        let r = w.actors[i].rect();
+        w.player.body.x_fx = (r.centre_x() - PLAYER_W / 2) * FX;
+        w.player.body.y_fx = (r.bottom() - PLAYER_H) * FX;
+        w.player.body.vy_fx = 0;
+        let mut events = Events::default();
+        w.collide(&mut events);
+        for (j, a) in w.actors.iter_mut().enumerate() {
+            if j != i {
+                a.alive = alive[j];
+            }
+        }
+        events
+    }
+
     /// A wassie with CL207's shield, fully charged.
     fn shielded(w: &mut World) {
         w.parts |= GEAR_SHIELD;
@@ -3450,7 +3599,13 @@ mod tests {
         let n = w.people().position(|a| a.kind == ActorKind::Mentor).unwrap() as u8;
         // Walking up to CL207 starts the talk.
         let cl207 = w.people().nth(n as usize).unwrap().rect();
-        w.player = Player::new(Body::standing_on_tile(cl207.centre_x().div_euclid(TILE) - 2, (cl207.bottom() - 1).div_euclid(TILE), PLAYER_W, PLAYER_H));
+        w.god = true;
+        for a in w.actors.iter_mut().filter(|a| a.kind.is_enemy()) {
+            a.alive = false;
+        }
+        // Right where CL207 stands: there is floor there, wherever the map puts it.
+        w.player = Player::new(Body::standing_on_tile(cl207.centre_x().div_euclid(TILE), (cl207.bottom() - 1).div_euclid(TILE), PLAYER_W, PLAYER_H));
+        w.snap_camera();
         hold(&mut w, 0, 2);
         assert_eq!(w.npc_due, Some(n), "CL207 has words for the wassie");
         let mut events = Events::default();
@@ -3474,7 +3629,7 @@ mod tests {
 
     #[test]
     fn the_shield_soaks_up_a_hit_per_charge_then_the_wassie_gets_hurt() {
-        let mut w = eth_city_on(20, 35);
+        let mut w = eth_city_at_start();
         shielded(&mut w);
         let hp = w.player.hp;
         for left in (0..SHIELD_MAX).rev() {
@@ -3493,7 +3648,7 @@ mod tests {
 
     #[test]
     fn falling_in_a_pit_gets_past_the_shield() {
-        let mut w = eth_city_on(20, 35);
+        let mut w = eth_city_at_start();
         shielded(&mut w);
         let hp = w.player.hp;
         w.player.body.y_fx = (w.level.px_height() + 8) * FX;
@@ -3508,26 +3663,16 @@ mod tests {
         w.shield = 0;
         let e = w.actors.iter().position(|a| a.kind == ActorKind::Emerald).unwrap();
         let d = w.actors.iter().position(|a| a.kind == ActorKind::Diamond).unwrap();
-        let stand_on = |w: &mut World, i: usize| {
-            let r = w.actors[i].rect();
-            w.player.body.x_fx = (r.centre_x() - PLAYER_W / 2) * FX;
-            w.player.body.y_fx = (r.bottom() - PLAYER_H) * FX;
-            w.player.body.vy_fx = 0;
-        };
-        stand_on(&mut w, d);
-        w.collide(&mut Events::default());
+        touch_only(&mut w, d);
         assert_eq!(w.shield, 0, "a diamond is no use to the shield");
-        stand_on(&mut w, e);
-        let mut events = Events::default();
-        w.collide(&mut events);
+        let events = touch_only(&mut w, e);
         assert!(events.contains(Events::PICKUP) && !w.actors[e].alive);
         assert_eq!(w.shield, 1);
         assert_eq!(w.level.worth.emerald, 1, "an emerald's worth comes from the studio");
         // Never past full.
         w.shield = SHIELD_MAX;
         let e2 = w.actors.iter().position(|a| a.kind == ActorKind::Emerald && a.alive).unwrap();
-        stand_on(&mut w, e2);
-        w.collide(&mut Events::default());
+        touch_only(&mut w, e2);
         assert_eq!(w.shield, SHIELD_MAX);
     }
 
@@ -3535,10 +3680,7 @@ mod tests {
     fn an_emerald_without_the_shield_is_just_taken() {
         let mut w = World::new(3, Difficulty::Normal);
         let e = w.actors.iter().position(|a| a.kind == ActorKind::Emerald).unwrap();
-        let r = w.actors[e].rect();
-        w.player.body.x_fx = (r.centre_x() - PLAYER_W / 2) * FX;
-        w.player.body.y_fx = (r.bottom() - PLAYER_H) * FX;
-        w.collide(&mut Events::default());
+        touch_only(&mut w, e);
         assert!(!w.actors[e].alive && w.shield == 0);
     }
 
@@ -3584,10 +3726,21 @@ mod tests {
     fn a_bad_cop_lowers_its_shield_to_lob_a_canister() {
         let mut w = World::new(3, Difficulty::Normal);
         w.god = true;
-        let c = cop_on_the_beat(&mut w, -1);
-        // The wassie a few steps ahead of it, on the street.
-        let r = w.actors[c].rect();
-        w.player = Player::new(Body::standing_on_tile((r.centre_x() + 64).div_euclid(TILE), (r.bottom() - 1).div_euclid(TILE), PLAYER_W, PLAYER_H));
+        // The first cop with free floor eight tiles to its right, on its own feet row.
+        let level = w.level;
+        let room = |tx: i32, ty: i32| level.is_floor(tx, ty + 1) && (0..4).all(|up| level.tile(tx, ty - up) == crate::level::Tile::Empty);
+        let spot = |a: &Actor| {
+            let r = a.rect();
+            ((r.centre_x() + 64).div_euclid(TILE), (r.bottom() - 1).div_euclid(TILE))
+        };
+        let c = (0..w.used)
+            .find(|&i| w.actors[i].kind == ActorKind::Cop && { let (tx, ty) = spot(&w.actors[i]); room(tx, ty) })
+            .expect("a Bad Cop with floor 8 tiles to its right");
+        let a = &mut w.actors[c];
+        (a.awake, a.facing, a.state) = (true, -1, state::IDLE);
+        // The wassie a few steps ahead of it, on its floor.
+        let (tx, ty) = spot(&w.actors[c]);
+        w.player = Player::new(Body::standing_on_tile(tx, ty, PLAYER_W, PLAYER_H));
         w.snap_camera();
         let (mut told, mut thrown) = (None, None);
         for frame in 0..120 {
@@ -3610,7 +3763,11 @@ mod tests {
 
     /// On the tower's roof, the fight on.
     fn ape_fight() -> World {
-        let mut w = eth_city_on(306, 15);
+        // A few steps into the arena, on the boss's floor.
+        let level = levels::get(3);
+        let ((ax, _), (_, by)) = (level.find(b'X').unwrap(), level.find(b'B').unwrap());
+        let tx = (ax + 6..level.width()).find(|&tx| level.tile(tx, by) == crate::level::Tile::Empty && level.is_floor(tx, by + 1)).expect("arena floor");
+        let mut w = eth_city_on(tx, by);
         w.god = true;
         let events = hold(&mut w, 0, 2);
         assert!(w.arena && events.contains(Events::BOSS_START), "the arena closes");
@@ -3666,8 +3823,19 @@ mod tests {
     fn bad_cops_never_follow_the_wassie_onto_the_roof() {
         let mut w = ape_fight();
         let edge = w.boss.arena.0;
-        let c = w.actors.iter().position(|a| a.kind == ActorKind::Cop && (a.home.0 - edge).abs() < 160).unwrap();
-        // A cop on the top floor, walking for the roof.
+        // A cop on the top floor, walking for the roof: one posted there, else the first
+        // one, moved up there.
+        let c = match w.actors.iter().position(|a| a.kind == ActorKind::Cop && a.home.0 < edge && edge - a.home.0 < 160) {
+            Some(c) => c,
+            None => {
+                let c = w.actors.iter().position(|a| a.kind == ActorKind::Cop).expect("a Bad Cop");
+                let feet = w.player.body.rect().bottom();
+                let a = &mut w.actors[c];
+                a.home = (edge - 40, feet - a.body.h);
+                a.body.y_fx = a.home.1 * FX;
+                c
+            }
+        };
         w.actors[c].awake = true;
         w.actors[c].facing = 1;
         w.actors[c].body.x_fx = (edge - 20) * FX;
@@ -3929,5 +4097,350 @@ mod tests {
         }
         assert!(events.contains(Events::LEVEL_CLEAR) && w.cleared);
         assert_eq!((w.diamonds, w.coins), (diamonds + HOARD_DIAMONDS, coins + HOARD_COINS));
+    }
+
+    // Ethereum City's rules on little test maps: laser grids, gas pumps, GPU rigs and
+    // plasma crates.
+
+    /// A hall eight rows tall under a rock ceiling (rows 0-8), a laser grid at column 12
+    /// and a gas pump at column 30, on the floor of row 16.
+    static GRID_HALL: Level = Level {
+        rows: &[
+            "########################################",
+            "########################################",
+            "########################################",
+            "########################################",
+            "########################################",
+            "########################################",
+            "########################################",
+            "########################################",
+            "########################################",
+            "........................................",
+            "........................................",
+            "........................................",
+            "........................................",
+            "........................................",
+            "........................................",
+            "...P........7.................8.........",
+            "########################################",
+            "########################################",
+            "########################################",
+            "########################################",
+        ],
+        ..Level::BASE
+    };
+
+    fn grid_hall() -> (World, usize) {
+        let mut w = World::with_level(&GRID_HALL, 0, Difficulty::Normal);
+        let g = w.actors.iter().position(|a| a.kind == ActorKind::Grid).unwrap();
+        w.player = Player::new(Body::standing_on_tile(9, 15, PLAYER_W, PLAYER_H));
+        w.snap_camera();
+        (w, g)
+    }
+
+    #[test]
+    fn a_laser_grid_runs_from_its_feet_to_the_rock_above_at_most_twenty_tiles() {
+        let (w, g) = grid_hall();
+        assert_eq!(w.actors[g].rect(), Rect::new(12 * TILE, 9 * TILE, 8, 7 * TILE), "up to the ceiling");
+        static SKY: Level = Level {
+            rows: &[
+                "....", "....", "....", "....", "....", "....", "....", "....", "....", "....", "....", "....", "....",
+                "....", "....", "....", "....", "....", "....", "....", "....", "....", "....", "....", ".7..", "####",
+            ],
+            ..Level::BASE
+        };
+        assert_eq!(enemy::grid_height(&SKY, 1, 24), enemy::GRID_MAX_TILES * TILE, "capped under open sky");
+        let mut w = World::with_level(&SKY, 0, Difficulty::Normal);
+        let g = w.actors.iter().position(|a| a.kind == ActorKind::Grid).unwrap();
+        let tall = w.actors[g].rect();
+        assert_eq!(tall.bottom(), 25 * TILE);
+        w.actors[g].reset();
+        assert_eq!(w.actors[g].rect(), tall, "a respawn keeps its height");
+    }
+
+    #[test]
+    fn the_shield_phases_through_a_laser_grid_for_two_charges_once_per_crossing() {
+        let (mut w, g) = grid_hall();
+        shielded(&mut w);
+        let grid = w.actors[g].rect();
+        let events = hold(&mut w, keys::RIGHT, 40);
+        assert!(events.contains(Events::GRID) && events.contains(Events::SHIELD));
+        assert!(!events.contains(Events::HIT) && !events.contains(Events::SHOCK));
+        assert!(w.player.body.rect().x >= grid.right(), "through: {:?}", w.player.body.rect());
+        assert_eq!(w.shield, SHIELD_MAX - GRID_COST, "paid once, however long it took to cross");
+        assert_eq!(w.grid_pass, None, "and out the other side");
+        // Back the other way is another crossing.
+        hold(&mut w, keys::LEFT, 40);
+        assert!(w.player.body.rect().right() <= grid.x);
+        assert_eq!(w.shield, SHIELD_MAX - 2 * GRID_COST);
+        // Shots go through it.
+        w.shots = [Shot::EMPTY; MAX_SHOTS];
+        let r = w.player.body.rect();
+        shot::spawn(&mut w.shots, ShotKind::Bolt, r.right(), r.centre_y(), 4 * FX, 0);
+        hold(&mut w, 0, 8);
+        assert!(w.shots[0].active && w.shots[0].rect().x > grid.right(), "a bolt flies through");
+    }
+
+    #[test]
+    fn a_dry_grid_throws_the_wassie_back_with_a_shock() {
+        // No shield at all: thrown back, and it hurts.
+        let (mut w, g) = grid_hall();
+        let grid = w.actors[g].rect();
+        let hp = w.player.hp;
+        let events = hold(&mut w, keys::RIGHT, 30);
+        assert!(events.contains(Events::SHOCK) && events.contains(Events::HIT) && !events.contains(Events::GRID));
+        assert_eq!(w.player.hp, hp - SPIKE_DAMAGE, "one jolt: it blinks after");
+        hold(&mut w, keys::RIGHT, 60);
+        assert!(w.player.body.rect().right() <= grid.x, "it never gets through");
+        // A charge short: thrown back, the shield soaking up the jolt.
+        let (mut w, _) = grid_hall();
+        shielded(&mut w);
+        w.shield = GRID_COST - 1;
+        let hp = w.player.hp;
+        let events = hold(&mut w, keys::RIGHT, 30);
+        assert!(events.contains(Events::SHOCK) && !events.contains(Events::GRID));
+        assert_eq!((w.player.hp, w.shield), (hp, 0));
+        assert!(w.player.body.rect().right() <= grid.x);
+    }
+
+    #[test]
+    fn god_mode_still_pays_for_a_grid() {
+        let (mut w, g) = grid_hall();
+        w.god = true;
+        shielded(&mut w);
+        hold(&mut w, keys::RIGHT, 40);
+        assert!(w.player.body.rect().x >= w.actors[g].rect().right());
+        assert_eq!(w.shield, SHIELD_MAX - GRID_COST, "the route bot spends charges too");
+        // Dry, god mode is only thrown back.
+        let (mut w, g) = grid_hall();
+        w.god = true;
+        shielded(&mut w);
+        w.shield = 1;
+        hold(&mut w, keys::RIGHT, 60);
+        assert!(w.player.body.rect().right() <= w.actors[g].rect().x);
+        assert_eq!((w.shield, w.player.hp), (1, MAX_HP));
+    }
+
+    #[test]
+    fn a_gas_pump_tops_up_the_shield_and_only_the_shield() {
+        let mut w = World::with_level(&GRID_HALL, 0, Difficulty::Normal);
+        let p = w.actors.iter().position(|a| a.kind == ActorKind::Pump).unwrap();
+        assert_eq!((w.actors[p].rect().w, w.actors[p].rect().h), (16, 32));
+        let events = touch_only(&mut w, p);
+        assert!(!events.contains(Events::PUMP) && w.shield == 0, "nothing to fill without the shield");
+        shielded(&mut w);
+        w.shield = 1;
+        let events = touch_only(&mut w, p);
+        assert!(events.contains(Events::PUMP));
+        assert_eq!(w.shield, SHIELD_MAX);
+        assert!(w.actors[p].alive && w.actors[p].timer > 0, "it is still there, pumping");
+        assert!(!touch_only(&mut w, p).contains(Events::PUMP), "full: nothing to do");
+        w.shield = 0;
+        assert!(touch_only(&mut w, p).contains(Events::PUMP), "again and again");
+        assert_eq!(w.shield, SHIELD_MAX);
+        let taken = w.taken();
+        assert!(!taken.contains(p), "nothing to save");
+    }
+
+    /// GPU rigs and plasma crates on a floor (row 16): a rig at column 10, a plasma
+    /// crate at 20, a plasma crate on a rig at 30, and plasma crates side by side up on
+    /// a girder (row 10) at 42 and 44.
+    static CRATES: Level = Level {
+        rows: &[
+            "................................................",
+            "................................................",
+            "................................................",
+            "................................................",
+            "................................................",
+            "................................................",
+            "................................................",
+            "................................................",
+            "................................................",
+            "..........................................0.0...",
+            "..........................................====..",
+            "................................................",
+            "................................................",
+            "..............................0.................",
+            "................................................",
+            "...P......9.........0.........9.................",
+            "################################################",
+            "################################################",
+            "################################################",
+            "################################################",
+        ],
+        ..Level::BASE
+    };
+
+    fn crates_at(tx: i32, ty: i32) -> World {
+        let mut w = World::with_level(&CRATES, 0, Difficulty::Normal);
+        w.player = Player::new(Body::standing_on_tile(tx, ty, PLAYER_W, PLAYER_H));
+        w.snap_camera();
+        hold(&mut w, 0, 2);
+        w
+    }
+
+    fn block_at(w: &World, tx: i32, ty: i32) -> usize {
+        w.blocks.at_px(tx * TILE + 4, ty * TILE + 4).expect("a block there")
+    }
+
+    fn bolts(w: &mut World, n: usize) -> Events {
+        let mut events = Events::default();
+        for _ in 0..n {
+            events.insert(press(w, keys::B, 0, 1));
+            events.insert(hold(w, 0, 14));
+        }
+        events
+    }
+
+    #[test]
+    fn a_gpu_rig_takes_three_bolts_and_whats_on_it_comes_down() {
+        let mut w = crates_at(26, 15);
+        w.player.facing = 1;
+        let rig = block_at(&w, 30, 15);
+        let crate_on_top = block_at(&w, 30, 13);
+        assert_eq!(w.actors[w.blocks.slots()[rig] as usize].kind, ActorKind::Block(crate::block::BlockLook::Rig));
+        bolts(&mut w, 2);
+        let hp = |w: &World| w.actors[w.blocks.slots()[rig] as usize].hp;
+        assert_eq!(hp(&w), 1);
+        assert!(!w.blocks.is_broken(rig), "two bolts only crack it");
+        let events = bolts(&mut w, 1);
+        assert!(w.blocks.is_broken(rig) && events.contains(Events::BREAK), "the third brings it down");
+        hold(&mut w, 0, 40);
+        assert!(!w.blocks.is_broken(crate_on_top), "a plasma crate falls like any block, and lands whole");
+        assert_eq!(w.blocks.rect(crate_on_top).bottom(), 16 * TILE, "on the floor");
+    }
+
+    #[test]
+    fn bolts_and_beams_clank_off_a_plasma_crate() {
+        let mut w = crates_at(16, 15);
+        shielded(&mut w);
+        w.player.facing = 1;
+        let b = block_at(&w, 20, 15);
+        let slot = w.blocks.slots()[b] as usize;
+        let mut events = bolts(&mut w, 6);
+        // And a charged beam.
+        events.insert(hold(&mut w, keys::B, CHARGE_FRAMES as usize + 2));
+        events.insert(hold(&mut w, 0, 20));
+        assert!(events.contains(Events::BEAM) && events.contains(Events::BLOCKED), "clang");
+        assert!(!events.contains(Events::BREAK) && !w.blocks.is_broken(b));
+        assert_eq!(w.actors[slot].hp, w.actors[slot].kind.max_hp(), "not a scratch");
+        assert_eq!(w.shield, SHIELD_MAX, "shots cost the shield nothing");
+    }
+
+    #[test]
+    fn the_shield_bubble_shatters_a_plasma_crate_pushed_into_from_the_side() {
+        // Without a charge it is a wall.
+        let mut w = crates_at(16, 15);
+        let b = block_at(&w, 20, 15);
+        hold(&mut w, keys::RIGHT, 40);
+        assert!(!w.blocks.is_broken(b) && w.player.body.rect().right() <= 20 * TILE);
+        shielded(&mut w);
+        w.shield = 0;
+        hold(&mut w, keys::RIGHT, 20);
+        assert!(!w.blocks.is_broken(b), "a dry shield does nothing");
+        // Standing beside it without pushing doesn't break it either.
+        w.shield = SHIELD_MAX;
+        hold(&mut w, 0, 20);
+        assert!(!w.blocks.is_broken(b));
+        let events = hold(&mut w, keys::RIGHT, 2);
+        assert!(w.blocks.is_broken(b) && events.contains(Events::BREAK) && events.contains(Events::SHIELD));
+        assert_eq!(w.shield, SHIELD_MAX - 1, "a charge");
+        let slot = w.blocks.slots()[b] as usize;
+        assert!(w.taken().contains(slot), "saved broken with the run");
+        hold(&mut w, keys::RIGHT, 30);
+        assert!(w.player.body.rect().x > 20 * TILE, "the way is open");
+        // God mode pays as well.
+        let mut w = crates_at(16, 15);
+        w.god = true;
+        shielded(&mut w);
+        let b = block_at(&w, 20, 15);
+        hold(&mut w, keys::RIGHT, 40);
+        assert!(w.blocks.is_broken(b));
+        assert_eq!(w.shield, SHIELD_MAX - 1);
+    }
+
+    #[test]
+    fn standing_on_a_plasma_crate_never_breaks_it() {
+        let mut w = crates_at(20, 13);
+        shielded(&mut w);
+        let b = block_at(&w, 20, 15);
+        assert!(w.player.grounded && w.player.body.rect().bottom() == 14 * TILE, "on top");
+        hold(&mut w, 0, 30);
+        // Jump and land on it again.
+        press(&mut w, keys::A, 0, 20);
+        hold(&mut w, 0, 40);
+        assert!(w.player.grounded && w.player.body.rect().bottom() == 14 * TILE, "back on top");
+        assert!(!w.blocks.is_broken(b));
+        assert_eq!(w.shield, SHIELD_MAX);
+    }
+
+    #[test]
+    fn a_head_bump_shatters_a_plasma_crate_overhead_one_a_frame() {
+        // Under the seam of two crates up on the girder: both over its head.
+        let mut w = crates_at(44, 15);
+        w.player.body.x_fx = (44 * TILE - PLAYER_W / 2) * FX;
+        shielded(&mut w);
+        let (left, right) = (block_at(&w, 42, 9), block_at(&w, 44, 9));
+        let r = w.player.body.rect();
+        assert!(r.x < w.blocks.rect(left).right() && r.right() > w.blocks.rect(right).x, "under both");
+        let mut broken = 0;
+        let mut events = w.step(&Input::from_keys(keys::A, 0));
+        for _ in 0..40 {
+            events.insert(w.step(&Input::from_keys(keys::A, keys::A)));
+            let now = [left, right].iter().filter(|&&b| w.blocks.is_broken(b)).count();
+            assert!(now - broken <= 1, "one a frame");
+            broken = now;
+        }
+        assert!(broken >= 1 && events.contains(Events::BREAK) && events.contains(Events::SHIELD));
+        assert_eq!(w.shield as usize, SHIELD_MAX as usize - broken, "a charge each");
+    }
+
+    /// The route bot on a corridor with a rig, a plasma crate and a grid in its way: it
+    /// shoots the rig, walks the crate and the grid down with the shield.
+    #[test]
+    fn the_route_bot_gets_through_rigs_crates_and_grids_with_the_shield() {
+        static WAY: Level = Level {
+            rows: &[
+                "##################################################",
+                "##################################################",
+                "##################################################",
+                "##################################################",
+                "##################################################",
+                "##################################################",
+                "##################################################",
+                "##################################################",
+                "##################################################",
+                "..................................................",
+                "..................................................",
+                "..................................................",
+                "..................................................",
+                "..................................................",
+                "..................................................",
+                "...P........9.......0.......7.........C...........",
+                "##################################################",
+                "##################################################",
+                "##################################################",
+                "##################################################",
+            ],
+            route: &[(44, 15)],
+            explore: true,
+            ..Level::BASE
+        };
+        let mut w = World::with_level(&WAY, 0, Difficulty::Normal);
+        w.god = true;
+        shielded(&mut w);
+        let mut bot = crate::bot::Bot::default();
+        let mut previous = 0;
+        for _ in 0..3000 {
+            let keys = bot.keys(&w, previous);
+            w.step(&Input::from_keys(keys, previous));
+            previous = keys;
+            if bot.step() == 1 {
+                break;
+            }
+        }
+        assert_eq!(bot.step(), 1, "stuck at x={}", w.player.body.x());
+        assert!((0..w.blocks.len()).all(|b| w.blocks.is_broken(b)), "the rig shot, the crate shattered");
+        assert_eq!(w.shield, SHIELD_MAX - 1 - GRID_COST);
     }
 }

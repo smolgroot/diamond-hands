@@ -103,6 +103,16 @@ pub enum ActorKind {
     /// crackling curtain up the post that no dino gets past and that shocks the
     /// wassie. The pens it closes are off the way through, under walkways.
     Fence,
+    /// BORED KONG's plasma laser grid in Ethereum City: an emitter on the floor whose
+    /// curtain runs up to the rock above ([`grid_height`]), a wall that throws the
+    /// wassie back with a shock. The plasma shield phases through it for
+    /// [`GRID_COST`](crate::world::GRID_COST) charges a crossing. Always live; shots
+    /// and villains pass through it.
+    Grid,
+    /// A gas pump in Ethereum City: touching it with the plasma shield on tops the
+    /// shield back up to full, as often as the wassie likes. Its `timer` runs down
+    /// from [`PUMP_FILL_FRAMES`] after it filled the shield.
+    Pump,
 }
 
 impl ActorKind {
@@ -128,7 +138,7 @@ impl ActorKind {
             b'm' => ActorKind::Blockade,
             b'a' => ActorKind::Crab,
             b'f' => ActorKind::Prisoner,
-            b'n' | b'u' | b'y' | b'1' | b'2' => ActorKind::Block(BlockLook::from_marker(c)?),
+            b'n' | b'u' | b'y' | b'1' | b'2' | b'9' | b'0' => ActorKind::Block(BlockLook::from_marker(c)?),
             b'z' => ActorKind::Cop,
             b'i' => ActorKind::Emerald,
             b'I' => ActorKind::Mentor,
@@ -136,10 +146,14 @@ impl ActorKind {
             b'4' => ActorKind::Cart,
             b'5' => ActorKind::Hostage,
             b'6' => ActorKind::Fence,
+            b'7' => ActorKind::Grid,
+            b'8' => ActorKind::Pump,
             _ => return None,
         })
     }
 
+    /// Width and height in pixels. A laser grid's height is the least it can be: its
+    /// curtain's real height comes from the map, where it is placed ([`grid_height`]).
     pub fn size(self) -> (i32, i32) {
         match self {
             ActorKind::Diamond => (8, 8),
@@ -170,6 +184,8 @@ impl ActorKind {
             ActorKind::Cart => (24, 14),
             ActorKind::Hostage => (18, 28),
             ActorKind::Fence => (8, FENCE_H),
+            ActorKind::Grid => (8, TILE),
+            ActorKind::Pump => (16, 32),
         }
     }
 
@@ -301,6 +317,23 @@ pub mod state {
 /// low enough to pass under a walkway four tiles up.
 pub const FENCE_H: i32 = 24;
 
+/// The tallest a laser grid's curtain stands over its emitter's feet, in tiles, where
+/// no rock above stops it sooner.
+pub const GRID_MAX_TILES: i32 = 20;
+/// Frames a gas pump shows it is filling the shield, after it did.
+pub const PUMP_FILL_FRAMES: u16 = 40;
+
+/// How tall the curtain of a laser grid whose marker is at tile `(tx, ty)` stands, in
+/// pixels: from its feet (the bottom of that tile) up through air and girders to the
+/// first rock above, at most [`GRID_MAX_TILES`] tiles.
+pub fn grid_height(level: &Level, tx: i32, ty: i32) -> i32 {
+    let mut tiles = 0;
+    while tiles < GRID_MAX_TILES && ty - tiles >= 0 && level.tile(tx, ty - tiles) != crate::level::Tile::Solid {
+        tiles += 1;
+    }
+    tiles.max(1) * TILE
+}
+
 /// How long a dino roars before it charges, and how long the charge lasts.
 pub const DINO_ROAR_FRAMES: u16 = 30;
 pub const DINO_CHARGE_FRAMES: u16 = 36;
@@ -377,6 +410,19 @@ impl Actor {
         count: 0,
     };
 
+    /// Places `kind` for a marker at tile `(tx, ty)` of `level`: as [`Actor::spawn`],
+    /// with a laser grid's curtain as tall as the map lets it stand there.
+    pub fn spawn_in(level: &Level, kind: ActorKind, tx: i32, ty: i32) -> Actor {
+        let mut a = Actor::spawn(kind, tx, ty);
+        if kind == ActorKind::Grid {
+            let h = grid_height(level, tx, ty);
+            a.body.y_fx = ((ty + 1) * TILE - h) * FX;
+            a.body.h = h;
+            a.home = (a.body.x(), a.body.y());
+        }
+        a
+    }
+
     /// Places `kind` for a marker at tile `(tx, ty)`: walkers stand on the tile's
     /// bottom edge, fliers and pickups are centred in it.
     pub fn spawn(kind: ActorKind, tx: i32, ty: i32) -> Actor {
@@ -432,7 +478,8 @@ impl Actor {
             return;
         }
         let (x, y) = self.home;
-        let (w, h) = self.kind.size();
+        // A laser grid keeps the height the map gave it.
+        let (w, h) = if self.kind == ActorKind::Grid { (self.body.w, self.body.h) } else { self.kind.size() };
         self.body = Body {
             x_fx: x * FX,
             y_fx: y * FX,
@@ -525,6 +572,8 @@ impl Actor {
             | ActorKind::Terminal
             | ActorKind::Emerald
             | ActorKind::Fence
+            | ActorKind::Grid
+            | ActorKind::Pump
             | ActorKind::Block(_) => {}
         }
     }

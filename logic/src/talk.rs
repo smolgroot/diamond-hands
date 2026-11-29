@@ -36,6 +36,15 @@ pub enum Speaker {
     Puppet,
     /// THE INSCRIBER, the boss of the Satoshi mines.
     Inscriber,
+    /// The hot dog wassie with the cart on Ethereum City's Mainnet Avenue.
+    Vendor,
+    /// The doorman outside Kong Tower's sealed front door, on Merge Plaza.
+    Doorman,
+    /// The degen wassie on a bench in the Mainnet St subway station.
+    Degen,
+    /// The old miner down in the sewers under Ethereum City, who still remembers
+    /// proof of work.
+    Miner,
 }
 
 impl Speaker {
@@ -53,6 +62,10 @@ impl Speaker {
             Speaker::Ape => "BORED KONG",
             Speaker::Puppet => "BITCOIN PUPPET",
             Speaker::Inscriber => "THE INSCRIBER",
+            Speaker::Vendor => "HOT DOG WASSIE",
+            Speaker::Doorman => "DOORMAN",
+            Speaker::Degen => "DEGEN WASSIE",
+            Speaker::Miner => "OLD MINER",
         }
     }
 }
