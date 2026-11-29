@@ -557,6 +557,210 @@
       "sprite": "zoo-fence",
       "props": [],
       "behaviours": []
+    },
+    {
+      "id": "laser-grid",
+      "name": "Laser grid (shield phases through for 2 charges)",
+      "colour": "#f830b0",
+      "sprite": "laser-grid",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "gas-pump",
+      "name": "Gas pump (refills the plasma shield)",
+      "colour": "#e02830",
+      "sprite": "gas-pump",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "gpu-rig",
+      "name": "GPU mining rig block (shoot to break)",
+      "colour": "#6078b8",
+      "sprite": "gpu-rig-sheen",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "plasma-crate",
+      "name": "Plasma crate (shield bump breaks it; shots clank)",
+      "colour": "#f898e8",
+      "sprite": "plasma-crate-sheen",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "hotdog-wassie",
+      "name": "Hot Dog Wassie",
+      "colour": "#f8d040",
+      "sprite": "eth-citizens",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "doorman-wassie",
+      "name": "Doorman wassie",
+      "colour": "#f888b8",
+      "sprite": "eth-citizens",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "degen-wassie",
+      "name": "Degen wassie",
+      "colour": "#4888f0",
+      "sprite": "eth-citizens",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "old-miner",
+      "name": "Old Miner wassie",
+      "colour": "#c0b8e8",
+      "sprite": "eth-citizens",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "pigeon",
+      "name": "Pigeon (decor)",
+      "colour": "#6078b8",
+      "sprite": "pigeon",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "taxi",
+      "name": "Taxi (decor, drives back and forth)",
+      "colour": "#f8d040",
+      "sprite": "taxi",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 160,
+          "min": 0,
+          "max": 4096
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 4
+        },
+        {
+          "name": "dir",
+          "type": "int",
+          "default": 1,
+          "min": -1,
+          "max": 1
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "pedestrian",
+      "name": "Pedestrian (decor; look 0 suit, 1 jogger, 2 tourist, 3 skater)",
+      "colour": "#f87810",
+      "sprite": "eth-citizens",
+      "props": [
+        {
+          "name": "look",
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 3
+        },
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 4096
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 3
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "rat",
+      "name": "Rat (decor)",
+      "colour": "#303868",
+      "sprite": "rat",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 48,
+          "min": 0,
+          "max": 4096
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "bat",
+      "name": "Bat (decor, hangs from a ceiling)",
+      "colour": "#8830c0",
+      "sprite": "bat",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "eth-flag",
+      "name": "ETH flag (decor)",
+      "colour": "#8830c0",
+      "sprite": "eth-flag",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "steam-vent",
+      "name": "Steam vent (decor, puffs steam)",
+      "colour": "#c0d8f8",
+      "sprite": "steam-puff",
+      "props": [
+        {
+          "name": "every",
+          "type": "int",
+          "default": 90,
+          "min": 1,
+          "max": 600
+        }
+      ],
+      "behaviours": []
     }
   ],
   "physics": {

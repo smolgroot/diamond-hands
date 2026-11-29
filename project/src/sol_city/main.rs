@@ -75,6 +75,7 @@ fn main(mut gba: agb::Gba) -> ! {
         let mut frame = graphics.frame();
         screen.draw(&game, &mut frame);
         frame.commit();
+        screen.apply_fade();
     }
 }
 

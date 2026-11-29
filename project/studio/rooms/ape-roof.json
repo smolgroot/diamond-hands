@@ -3,7 +3,7 @@
   "name": "Tower roof (ape arena)",
   "width": 1,
   "height": 1,
-  "tileset": "eth-skyscraper",
+  "tileset": "eth-skyscraper-day",
   "layers": [
     {
       "name": "Back wall",
@@ -477,14 +477,14 @@
   ],
   "backgrounds": [
     {
-      "image": "generated/backgrounds/eth-city-sky.png",
+      "image": "generated/backgrounds/eth-day-sky.png",
       "parallax": {
         "x": 0,
         "y": 0
       }
     },
     {
-      "image": "generated/backgrounds/eth-city-skyline.png",
+      "image": "generated/backgrounds/eth-day-skyline.png",
       "parallax": {
         "x": 20,
         "y": 0
@@ -505,5 +505,5 @@
       "props": {}
     }
   ],
-  "dimLevel": 4
+  "dimLevel": 1
 }

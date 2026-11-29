@@ -302,6 +302,8 @@ struct BoxSprites {
     /// Set by a turn: the box lets go of every sprite and sits out a frame before it
     /// sends the new ones (see [`BoxSprites::show`]).
     turned: bool,
+    /// A blank 64x64 sprite, sent twice to check there is room before the box is.
+    spare: DynamicSprite16,
 }
 
 /// The screen column the portrait frame's strip starts at.
@@ -328,7 +330,8 @@ impl BoxSprites {
             pixels
         });
         let now = core::array::from_fn(|_| DynamicSprite16::new(Size::S64x64));
-        Self { strips, now, side: None, vram: [const { None }; BOX_SPRITES], dirty: 0, turned: false }
+        let spare = DynamicSprite16::new(Size::S64x64);
+        Self { strips, now, side: None, vram: [const { None }; BOX_SPRITES], dirty: 0, turned: false, spare }
     }
 
     /// Turns the box to the side with the frame `right`: clears it and paints that
@@ -377,24 +380,43 @@ impl BoxSprites {
     /// can't spare that: BORED KONG's frames and the plasma shield's bubble beside it
     /// left a static frame with no room ("have space for sprites"). So on a turn the box
     /// drops every old copy and is hidden for one frame; it is sent whole on the next.
+    ///
+    /// A new page by the same speaker changes all four sprites too, and the world's
+    /// sprites are drawn after the box in the same frame: taking 8 KB for the new box
+    /// while the old one is still held left no 64x64 gap for the plasma shield's next
+    /// bubble frame ("have space for sprites" turning a page of the Doorman's talk). So
+    /// the box re-sends only while two 64x64 blocks are still free beside it, which
+    /// it checks by holding two spare blocks while it sends. Without that room it lets
+    /// go of every old copy and sits out (as on a turn) until the room is back.
     fn show(&mut self, frame: &mut GraphicsFrame) {
         if core::mem::take(&mut self.turned) {
             self.vram = [const { None }; BOX_SPRITES];
             return;
         }
-        let mut failed = 0;
-        for (i, (vram, sprite)) in self.vram.iter_mut().zip(&self.now).enumerate() {
-            if self.dirty & (1 << i) != 0 || vram.is_none() {
-                *vram = sprite.try_to_vram(&DIALOG_PALETTE).ok();
-                if vram.is_none() {
-                    failed |= 1 << i;
+        let wanted = (0..BOX_SPRITES).filter(|&i| self.dirty & (1 << i) != 0 || self.vram[i].is_none()).fold(0u8, |m, i| m | 1 << i);
+        if wanted != 0 {
+            let spare = [(); 2].map(|_| self.spare.try_to_vram(&DIALOG_PALETTE).ok());
+            if spare.iter().all(Option::is_some) {
+                let mut failed = 0;
+                for (i, (vram, sprite)) in self.vram.iter_mut().zip(&self.now).enumerate() {
+                    if wanted & (1 << i) != 0 {
+                        *vram = sprite.try_to_vram(&DIALOG_PALETTE).ok();
+                        if vram.is_none() {
+                            failed |= 1 << i;
+                        }
+                    }
                 }
+                self.dirty = failed;
+            } else {
+                self.vram = [const { None }; BOX_SPRITES];
+                self.dirty = u8::MAX;
             }
+        }
+        for (i, vram) in self.vram.iter().enumerate() {
             if let Some(vram) = vram {
                 Object::new(vram.clone()).set_pos(vec2(i as i32 * 64, 0)).set_priority(Priority::P0).show(frame);
             }
         }
-        self.dirty = failed;
     }
 }
 

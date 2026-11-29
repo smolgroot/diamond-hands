@@ -3,9 +3,10 @@
 //! agb puts objects shown first on top, so the frame is shown front to back.
 
 use agb::{
-    display::{Graphics, GraphicsFrame, object::Object},
+    display::{Graphics, GraphicsFrame, Priority, object::Object},
     fixnum::vec2,
 };
+use alloc::vec::Vec;
 use diamond_hands_logic::{
     Game, PlayerState, Scene, SCREEN_H, SCREEN_W,
     block::BlockLook,
@@ -28,8 +29,8 @@ use pecten_studio_rt::{
 use agb::display::object::SpriteVram;
 
 use crate::{
-    art::{LIFE_CELLS, studio, ui as box_ui},
-    data::room,
+    art::{self, LIFE_CELLS, studio, ui as box_ui},
+    data::{EntityKind, room},
     font::Font,
     gfx,
     screens::{self, HudArt},
@@ -129,7 +130,65 @@ pub struct Screen {
     origin: (i32, i32),
     /// Where the view's camera was last put, in world pixels; `None` before the first frame.
     camera: Option<(i32, i32)>,
+    /// How dark the whole screen is, 0 to 16 (black): it fades out before a swap of
+    /// tilesets and back in after (see [`Screen::prepare`]).
+    fade: u8,
+    /// Black frames left before the next tileset's view is made: agb keeps the last two
+    /// frames' sprites, so its sprite cache is emptied only once two have gone by blank.
+    blank: u8,
+    /// The level's ambient life (pigeons, taxis, passers-by...), read from its rooms on
+    /// the first frame; `None` before that.
+    decor: Option<Vec<Decor>>,
 }
+
+/// What a piece of decor is: studio entity types that the game's rules never see
+/// (`logic/build.rs` DECOR), drawn here only.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DecorKind {
+    Pigeon,
+    Taxi,
+    Pedestrian,
+    Rat,
+    Bat,
+    Flag,
+    Steam,
+}
+
+/// A piece of decor, where it was placed in the level's pixels (its feet; a bat's
+/// perch), its properties, and what it is up to.
+#[derive(Clone, Copy)]
+struct Decor {
+    kind: DecorKind,
+    x: i32,
+    y: i32,
+    /// How far it goes, in pixels (taxi, passer-by, rat).
+    span: u16,
+    /// Taxi and passer-by speed.
+    speed: u8,
+    /// A passer-by's look, 0-3; a taxi's first direction, -1 or 1; frames between a
+    /// vent's puffs.
+    arg: i16,
+    /// Frames into a pigeon's flight (0: pecking), or how stirred up a bat is.
+    t: u8,
+    /// A pigeon flying off (rather than back), and which way.
+    away: bool,
+    dir: i8,
+}
+
+/// At most this many pieces of decor per level, and drawn in a frame: they are drawn
+/// last, so they're the first dropped when the console runs out of objects.
+const MAX_DECOR: usize = 64;
+const MAX_DECOR_SHOWN: usize = 16;
+/// How close the wassie comes before a pigeon takes off or a bat stirs, and how far it
+/// goes before a pigeon comes back.
+const SPOOK: i32 = 40;
+const SETTLE: i32 = 96;
+/// Frames of a pigeon's flight off screen (it comes back as slowly).
+const FLIGHT: u8 = 100;
+
+/// How much darker (or lighter) the screen gets each frame of a swap's fade: out in 6
+/// frames, then in in 6.
+const FADE_STEP: u8 = 3;
 
 /// A frame of a sheet with its top-left at screen pixel (x, y), unless well off screen.
 /// Frames between the sheen sweeps over a breakable block, and how long one lasts (its
@@ -140,13 +199,43 @@ const SHEEN_EVERY: u32 = 120;
 const SHEEN_FRAMES: u32 = 24;
 
 fn put(frame: &mut GraphicsFrame, sheet: &'static SpriteSheet, index: usize, x: i32, y: i32, flip: bool) {
+    put_behind(frame, sheet, index, x, y, flip, Priority::P0);
+}
+
+/// [`put`], in front of only the backgrounds of `priority` and further back: P2 is
+/// behind the room's front tile layer.
+fn put_behind(frame: &mut GraphicsFrame, sheet: &'static SpriteSheet, index: usize, x: i32, y: i32, flip: bool, priority: Priority) {
     let (w, h) = (sheet.width as i32, sheet.height as i32);
     if x + w < 0 || y + h < 0 || x >= SCREEN_W || y >= SCREEN_H {
         return;
     }
     let mut object = Object::new(&sheet.frames[index.min(sheet.frames.len() - 1)]);
-    object.set_pos(vec2(x, y)).set_hflip(flip);
+    object.set_pos(vec2(x, y)).set_hflip(flip).set_priority(priority);
     object.show(frame);
+}
+
+/// Back and forth over `span` pixels, `t` pixels along, resting `rest` at each end:
+/// how far from the start it is and which way it's going (0 at rest).
+fn sweep(t: u32, span: u32, rest: u32) -> (i32, i32) {
+    if span == 0 {
+        return (0, 0);
+    }
+    let t = t % (2 * (span + rest));
+    if t < span {
+        (t as i32, 1)
+    } else if t < span + rest {
+        (span as i32, 0)
+    } else if t < 2 * span + rest {
+        ((2 * span + rest - t) as i32, -1)
+    } else {
+        (0, 0)
+    }
+}
+
+/// A triangle wave over a byte's turn, -16 to 16: a cheap circle for a bat's swirl.
+fn wave(a: u32) -> i32 {
+    let a = (a & 255) as i32;
+    (if a < 128 { a - 64 } else { 192 - a }) / 4
 }
 
 /// A frame of a sheet with its anchor at screen pixel (x, y): mirrored around it when
@@ -188,6 +277,9 @@ impl Screen {
             backdrop: first,
             origin,
             camera: None,
+            fade: 0,
+            blank: 0,
+            decor: None,
             font: Font::new(),
             life_caps: hud::life_caps(),
             life: [
@@ -218,30 +310,71 @@ impl Screen {
     }
 
     /// Puts the rooms the camera is in on the backgrounds: call before taking the
-    /// frame. Into a room of another tileset, the old view goes first, leaving a black
-    /// frame, and the new one is made on the next call; within a tileset, only the
-    /// backgrounds behind change.
+    /// frame. Into a room of another tileset (two tilesets' tiles and palettes don't
+    /// fit together), the screen fades to black over the old view, the old view goes,
+    /// leaving a black frame, the new one is made on the next call, and the screen
+    /// fades back in over it. Within a tileset, only the backgrounds behind change.
+    /// Call [`Screen::apply_fade`] after committing the frame.
     pub fn prepare(&mut self, game: &Game, graphics: &mut Graphics) {
+        if self.decor.is_none() {
+            self.decor = Some(self.read_decor(game));
+        }
         let world = &game.world;
         let (x, y) = (self.origin.0 + world.camera_x + SCREEN_W / 2, self.origin.1 + world.camera_y + SCREEN_H / 2);
         let Some(room) = self.world.room_at_screen(x.div_euclid(SCREEN_W), y.div_euclid(SCREEN_H)) else {
             return;
         };
+        let swapping = self.view.as_ref().is_some_and(|view| !view.shows(room));
+        self.fade = if swapping { (self.fade + FADE_STEP).min(16) } else { self.fade.saturating_sub(FADE_STEP) };
         match &mut self.view {
-            Some(view) if !view.shows(room) => {
+            // Still fading out: the old view stays up, the new room blank in it.
+            Some(_) if swapping && self.fade < 16 => {}
+            Some(_) if swapping => {
                 self.view = None;
                 self.camera = None;
+                self.fade = 16;
+                self.blank = 2;
             }
             Some(view) if room != self.backdrop => {
                 view.set_backgrounds(room, graphics);
                 self.backdrop = room;
             }
             Some(_) => {}
+            // A second black frame, so no sprite of the old view is still shown...
+            None if self.blank > 1 => self.blank -= 1,
             None => {
+                // ...and none is held in sprite VRAM: what's cached is scattered between
+                // the frames that were on screen, and a 64x64 frame (the shield, a boss)
+                // may not find room among them.
+                if self.blank > 0 {
+                    self.blank = 0;
+                    art::flush_sprite_cache();
+                }
                 self.view = Some(WorldView::new(self.world, gfx::ART, room, graphics));
                 self.backdrop = room;
                 self.camera = None;
             }
+        }
+    }
+
+    /// Darkens the whole screen (every background, the sprites and the backdrop) while
+    /// a swap of tilesets fades. agb's blend reaches only the backgrounds it is given
+    /// and sprites in alpha mode, and the view's layers are its own, so this writes the
+    /// blend registers itself: call it right after `frame.commit()`, which writes them
+    /// in vblank, so these hold for the frame. Does nothing when there's no fade, which
+    /// leaves the frame's own blend (a dialogue's dim, a dimmed room) alone.
+    pub fn apply_fade(&self) {
+        if self.fade == 0 {
+            return;
+        }
+        // BLDCNT: BG0-3, objects and the backdrop as first target, brightness down.
+        // BLDY: by fade/16.
+        const BLDCNT: *mut u16 = 0x0400_0050 as *mut u16;
+        const BLDY: *mut u16 = 0x0400_0054 as *mut u16;
+        // SAFETY: the GBA's blend registers, written in vblank after agb wrote them.
+        unsafe {
+            BLDCNT.write_volatile(0b11 << 6 | 0b11_1111);
+            BLDY.write_volatile(self.fade.min(16) as u16);
         }
     }
 
@@ -342,6 +475,7 @@ impl Screen {
             self.wassie(game, frame, cx, cy);
             self.boss(game, frame, cx, cy);
             self.actors(game, frame, cx, cy);
+            self.draw_decor(game, frame, cx, cy);
             if let Some(view) = &self.view {
                 view.show(frame);
             }
@@ -379,6 +513,16 @@ impl Screen {
             Speaker::Ape => put(frame, &gfx::SPRITE_APE_BOSS_PORTRAIT, 0, px, py - bob, false),
             Speaker::Puppet => put(frame, &gfx::SPRITE_BTC_PUPPET_PORTRAIT, 0, px, py - bob, false),
             Speaker::Inscriber => put(frame, &gfx::SPRITE_INSCRIBER_PORTRAIT, 0, px, py - bob, false),
+            // Ethereum City's folk: shut then talking, each in turn.
+            Speaker::Vendor | Speaker::Doorman | Speaker::Degen | Speaker::Miner => {
+                let npc = match line.speaker {
+                    Speaker::Vendor => 0,
+                    Speaker::Doorman => 1,
+                    Speaker::Degen => 2,
+                    _ => 3,
+                };
+                put(frame, &gfx::SPRITE_ETH_CITIZENS_PORTRAIT, 2 * npc + (mouth > 0) as usize, px, py - bob, false);
+            }
             _ => {}
         }
 
@@ -801,6 +945,171 @@ impl Screen {
         at(frame, s, index, r.centre_x() - cx, r.centre_y() - 1 - cy, false);
     }
 
+    /// The decor in the level's rooms: every room of the studio's map that lies inside
+    /// the level's box, placed in the level's pixels.
+    fn read_decor(&self, game: &Game) -> Vec<Decor> {
+        let level = &game.world.level;
+        let (w, h) = (level.width() * 8, level.height() * 8);
+        let mut list = Vec::new();
+        for room in self.world.rooms() {
+            let Some((rx, ry)) = self.world.origin(room.index()) else {
+                continue;
+            };
+            let (rx, ry) = (rx - self.origin.0, ry - self.origin.1);
+            if rx < 0 || ry < 0 || rx >= w || ry >= h {
+                continue;
+            }
+            for e in room.entities() {
+                let kind = match EntityKind::of(&e) {
+                    Some(EntityKind::Pigeon) => DecorKind::Pigeon,
+                    Some(EntityKind::Taxi) => DecorKind::Taxi,
+                    Some(EntityKind::Pedestrian) => DecorKind::Pedestrian,
+                    Some(EntityKind::Rat) => DecorKind::Rat,
+                    Some(EntityKind::Bat) => DecorKind::Bat,
+                    Some(EntityKind::EthFlag) => DecorKind::Flag,
+                    Some(EntityKind::SteamVent) => DecorKind::Steam,
+                    _ => continue,
+                };
+                if list.len() == MAX_DECOR {
+                    return list;
+                }
+                let int = |name, default: i32| e.int(name).unwrap_or(default);
+                let arg = match kind {
+                    DecorKind::Pedestrian => int("look", 0).clamp(0, 3),
+                    DecorKind::Taxi => if int("dir", 1) < 0 { -1 } else { 1 },
+                    DecorKind::Steam => int("every", 90).clamp(1, 600),
+                    _ => 0,
+                };
+                list.push(Decor {
+                    kind,
+                    x: rx + e.x as i32,
+                    y: ry + e.y as i32,
+                    span: int("span", 0).clamp(0, 4096) as u16,
+                    speed: int("speed", 1).clamp(1, 4) as u8,
+                    arg: arg as i16,
+                    t: 0,
+                    away: false,
+                    dir: 1,
+                });
+            }
+        }
+        list
+    }
+
+    /// The level's ambient life, after everything else so it's the first to go when
+    /// the console runs out of objects: pigeons pecking (and flying off from the
+    /// wassie), taxis driving behind the street's front, passers-by, rats, bats, flags
+    /// and steam.
+    fn draw_decor(&mut self, game: &Game, frame: &mut GraphicsFrame, cx: i32, cy: i32) {
+        let Some(list) = &mut self.decor else {
+            return;
+        };
+        let tick = game.frame;
+        let p = game.world.player.body.rect();
+        let (px, py) = (p.centre_x(), p.centre_y());
+        let mut shown = 0;
+        for d in list.iter_mut() {
+            let (dx, dy) = (d.x - px, d.y - 8 - py);
+            let near = dx.abs() < SPOOK && dy.abs() < SPOOK;
+            let phase = (d.x * 7 + d.y * 13).unsigned_abs();
+            // Pigeons and bats keep their state even off screen.
+            match d.kind {
+                DecorKind::Pigeon => {
+                    if near && (d.t == 0 || !d.away) {
+                        // Off, away from the wassie.
+                        d.away = true;
+                        d.dir = if dx >= 0 { 1 } else { -1 };
+                    }
+                    if d.away {
+                        d.t = (d.t + 1).min(FLIGHT);
+                        if d.t == FLIGHT && (dx.abs() > SETTLE || dy.abs() > SETTLE) {
+                            d.away = false;
+                        }
+                    } else {
+                        d.t = d.t.saturating_sub(1);
+                    }
+                }
+                DecorKind::Bat => d.t = if near { (d.t + 1).min(16) } else { d.t.saturating_sub(1) },
+                _ => {}
+            }
+            if shown == MAX_DECOR_SHOWN {
+                continue;
+            }
+            // Where it is now, its sheet, frame and facing, and how far back it sits.
+            let (x, y, s, index, flip, priority) = match d.kind {
+                DecorKind::Pigeon => {
+                    let s = &gfx::SPRITE_PIGEON;
+                    if d.t == 0 {
+                        (d.x, d.y, s, anim(s, "peck", tick + phase), phase & 64 != 0, Priority::P0)
+                    } else {
+                        // Up and away on a rising diagonal; back down the same line,
+                        // facing home. The sheet faces right.
+                        let t = d.t as i32;
+                        let flip = (d.dir > 0) != d.away;
+                        (d.x + d.dir as i32 * t * 3 / 2, d.y - t, s, anim(s, "fly", tick), flip, Priority::P0)
+                    }
+                }
+                DecorKind::Taxi => {
+                    // In front of the street's tiles: behind them (P2), the shop windows
+                    // and lamp posts stamped on the Ground layer cut a passing taxi up.
+                    // Drawn after the people, it still passes behind them.
+                    let s = &gfx::SPRITE_TAXI;
+                    let (along, going) = sweep(tick * d.speed as u32 + phase, d.span as u32, 0);
+                    let dir = d.arg as i32;
+                    (d.x + dir * along, d.y, s, anim(s, "drive", tick), going * dir < 0, Priority::P0)
+                }
+                DecorKind::Pedestrian => {
+                    let s = &gfx::SPRITE_ETH_CITIZENS;
+                    let name = ["walk0", "walk1", "walk2", "walk3"][d.arg as usize & 3];
+                    let (along, going) = sweep((tick + phase) * d.speed as u32 / 2, d.span as u32, 24);
+                    let index = if going == 0 { first_of(s, name) } else { anim(s, name, tick) };
+                    // The sheet faces right; at rest, it faces back the way it came.
+                    let flip = going < 0 || (going == 0 && along > 0);
+                    (d.x + along, d.y, s, index, flip, Priority::P0)
+                }
+                DecorKind::Rat => {
+                    let s = &gfx::SPRITE_RAT;
+                    let (along, going) = sweep((tick + phase) * 2, d.span as u32, 90);
+                    let index = if going == 0 { first_of(s, "run") } else { anim(s, "run", tick) };
+                    // The sheet faces right; at rest, it faces back the way it came.
+                    (d.x + along, d.y, s, index, going < 0 || (going == 0 && along > 0), Priority::P0)
+                }
+                DecorKind::Bat => {
+                    let s = &gfx::SPRITE_BAT;
+                    if d.t == 0 {
+                        (d.x, d.y, s, anim(s, "hang", tick), false, Priority::P0)
+                    } else {
+                        // Swirling under its perch, wider the more it's stirred up.
+                        let a = tick * 4 + phase;
+                        let r = d.t as i32;
+                        let (ox, oy) = (wave(a) * r / 16, (12 + wave(a + 64) / 2) * r / 16);
+                        (d.x + ox, d.y + oy, s, anim(s, "flap", tick), wave(a + 64) > 0, Priority::P0)
+                    }
+                }
+                DecorKind::Flag => {
+                    let s = &gfx::SPRITE_ETH_FLAG;
+                    (d.x, d.y, s, anim(s, "wave", tick + phase), false, Priority::P0)
+                }
+                DecorKind::Steam => {
+                    let s = &gfx::SPRITE_STEAM_PUFF;
+                    let age = (tick + phase) % d.arg.max(1) as u32;
+                    if age >= 24 {
+                        continue;
+                    }
+                    (d.x, d.y - age as i32 / 2, s, anim(s, "rise", age), false, Priority::P0)
+                }
+            };
+            let (sx, sy) = (x - cx, y - cy);
+            if !(-64..=SCREEN_W + 64).contains(&sx) || !(-64..=SCREEN_H + 64).contains(&sy) {
+                continue;
+            }
+            let (w, ax, ay) = (s.width as i32, s.anchor.0 as i32, s.anchor.1 as i32);
+            let left = if flip { sx - (w - ax) } else { sx - ax };
+            put_behind(frame, s, index, left, sy - ay, flip, priority);
+            shown += 1;
+        }
+    }
+
     fn actors(&self, game: &Game, frame: &mut GraphicsFrame, cx: i32, cy: i32) {
         let world = &game.world;
         let mut person = 0;
@@ -929,6 +1238,22 @@ impl Screen {
             ActorKind::Npc => {
                 let (s, name): (&'static SpriteSheet, &str) = match speaker {
                     Some(Speaker::Cosmo) => (&gfx::SPRITE_COSMONAUT_WASSIE, "idle"),
+                    // Ethereum City's folk share one sheet: each idles, and talks while
+                    // their own line is up.
+                    Some(who @ (Speaker::Vendor | Speaker::Doorman | Speaker::Degen | Speaker::Miner)) => {
+                        let talking = game.scene == Scene::Dialog && game.talk_lines().get(game.talk_line as usize).is_some_and(|l| l.speaker == who);
+                        let name = match (who, talking) {
+                            (Speaker::Vendor, false) => "vendor_idle",
+                            (Speaker::Vendor, true) => "vendor_talk",
+                            (Speaker::Doorman, false) => "doorman_idle",
+                            (Speaker::Doorman, true) => "doorman_talk",
+                            (Speaker::Degen, false) => "degen_idle",
+                            (Speaker::Degen, true) => "degen_talk",
+                            (_, false) => "miner_idle",
+                            (_, true) => "miner_talk",
+                        };
+                        (&gfx::SPRITE_ETH_CITIZENS, name)
+                    }
                     _ => (&gfx::SPRITE_ZOOKEEPER, if game.scene == Scene::Dialog { "talk" } else { "idle" }),
                 };
                 at(frame, s, anim(s, name, tick), x, feet, a.facing < 0);
@@ -954,6 +1279,8 @@ impl Screen {
                     BlockLook::Soil => &gfx::SPRITE_SOIL_BLOCK_SHEEN,
                     BlockLook::Brick => &gfx::SPRITE_BRICK_BLOCK_SHEEN,
                     BlockLook::Ore => &gfx::SPRITE_ORE_BLOCK_SHEEN,
+                    BlockLook::Rig => &gfx::SPRITE_GPU_RIG_SHEEN,
+                    BlockLook::Plasma => &gfx::SPRITE_PLASMA_CRATE_SHEEN,
                 };
                 // A band of light sweeps across it now and then, as on a loading
                 // skeleton, to say it can be shot apart. Neighbours sweep at different
@@ -1005,6 +1332,42 @@ impl Screen {
                     }
                 }
                 at(frame, s, first_of(s, if live { "live" } else { "dead" }), x, feet, false);
+            }
+            // BORED KONG's laser grid: the emitter on the floor, the cap on the ceiling
+            // and the curtain crackling between them, a 16 px segment at a time.
+            ActorKind::Grid => {
+                let s = &gfx::SPRITE_LASER_GRID;
+                let top = feet - a.body.h;
+                // Ends first: they sit over the curtain's ends.
+                at(frame, s, anim(s, "emitter", tick), x, feet, false);
+                at(frame, s, anim(s, "cap", tick), x, top + 16, false);
+                // The curtain from 8 px under the cap's top down to 8 px over the floor,
+                // the last segment pulled up to end there. Only the segments on screen
+                // (a 20-tile grid would be 18 of them), each a step out of phase with
+                // the one above so it shimmers.
+                let (from, to) = (top + 8, feet - 8);
+                if to - from >= 16 {
+                    let first = if from < -16 { (-16 - from) / 16 } else { 0 };
+                    let mut k = first;
+                    loop {
+                        let y = (from + 16 * k).min(to - 16);
+                        if y >= SCREEN_H {
+                            break;
+                        }
+                        put(frame, s, anim(s, "beam", tick + 3 * k as u32), x - 8, y, false);
+                        if y + 16 >= to {
+                            break;
+                        }
+                        k += 1;
+                    }
+                } else if to > from {
+                    put(frame, s, anim(s, "beam", tick), x - 8, to - 16, false);
+                }
+            }
+            // A gas pump: idling, then pumping plasma while it refills the shield.
+            ActorKind::Pump => {
+                let s = &gfx::SPRITE_GAS_PUMP;
+                at(frame, s, anim(s, if a.timer > 0 { "fill" } else { "idle" }, tick), x, feet, false);
             }
             // Casino and Badlands things: not in a studio level.
             ActorKind::Part | ActorKind::Jetpack | ActorKind::Dealer | ActorKind::Guard => {}

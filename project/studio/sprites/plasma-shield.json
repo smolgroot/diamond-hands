@@ -47,5 +47,6 @@
       ],
       "loop": false
     }
-  ]
+  ],
+  "palette": "generated/palettes/shield-green.png"
 }

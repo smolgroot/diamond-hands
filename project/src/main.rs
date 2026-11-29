@@ -122,6 +122,9 @@ fn main(mut gba: agb::Gba) -> ! {
             }
         }
         frame.commit();
+        if let Some(Drawer::Studio(screen)) = &drawer {
+            screen.apply_fade();
+        }
     }
 }
 

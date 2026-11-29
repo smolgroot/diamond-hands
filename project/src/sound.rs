@@ -201,7 +201,9 @@ impl Sfx {
         // A shock outranks the fences coming on; the beam's rumble outranks both.
         if events.contains(Events::SHOCK) {
             self.crackle = Some(Crackle::SHOCK);
-        } else if events.contains(Events::FENCE_ON) && self.crackle.is_none() {
+        } else if (events.contains(Events::FENCE_ON) || events.contains(Events::GRID)) && self.crackle.is_none() {
+            // A fence coming on, or the shield phasing through a laser grid: the fences'
+            // crackle under the shield's ping.
             self.crackle = Some(Crackle::FENCE_ON);
         }
         if events.contains(Events::BEAM) {
@@ -225,9 +227,9 @@ impl Sfx {
                 SOUND1CNT_L.write_volatile(sweep_down(6, 1));
                 SOUND1CNT_H.write_volatile(tone(32, 2, 1, 10));
                 SOUND1CNT_X.write_volatile(BOLT_RATE | USE_LENGTH | RESTART);
-            } else if events.contains(Events::ZAP) {
-                // THE INSCRIBER's Laser Eyes: a long searing note sweeping down, below
-                // the wassie's bolt.
+            } else if events.contains(Events::ZAP) || events.contains(Events::GRID) {
+                // THE INSCRIBER's Laser Eyes, or the shield phasing through a laser
+                // grid: a long searing note sweeping down, below the wassie's bolt.
                 SOUND1CNT_L.write_volatile(sweep_down(5, 3));
                 SOUND1CNT_H.write_volatile(tone(0, 2, 3, 13));
                 SOUND1CNT_X.write_volatile(SHOCK_RATE | RESTART);
@@ -251,7 +253,8 @@ impl Sfx {
     /// terminal, a "ding-dong" for its doors and ride, and a sparkle for a plasma cell
     /// or a piece of gear.
     fn casino(&mut self, events: Events) {
-        if events.contains(Events::PART) || events.contains(Events::GEAR) {
+        // A gas pump refilling the plasma shield sparkles like a piece of gear.
+        if events.contains(Events::PART) || events.contains(Events::GEAR) || events.contains(Events::PUMP) {
             Self::chime(LADDER[5], tone(0, 2, 2, 11));
             self.pending = Some((CHIME_GAP * 2, LADDER[9]));
         } else if events.contains(Events::POWER) {

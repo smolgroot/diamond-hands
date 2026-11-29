@@ -1,0 +1,1572 @@
+{
+ "about": "Ethereum City by day: decor stamps appended under tiles 0-159 of each tileset. A stamp's tile at (row r, col c) is tile + r*16 + c (16 columns). Room cells store tile+1. 'blank' lists stamp cells that are fully transparent: leave them empty (0) in rooms. Stamps go on the Ground layer unless 'layer' says otherwise; collision lists the tiles that are not empty. Made by tools/eth-city-day/draw-tiles.py.",
+ "block_layout": {
+  "note": "Tiles 0-159 keep the tilegen layout of the source sheet (8x5 blocks of 16 px). Block (col c, row r): TL=(2r)*16+2c, TR=TL+1, BL=TL+16, BR=TL+17. Collision of 0-159 is the source's.",
+  "rows": [
+   [
+    "tl",
+    "t",
+    "tr",
+    "pillar-top",
+    "inner-tl",
+    "inner-tr",
+    "single",
+    "t-alt"
+   ],
+   [
+    "l",
+    "c",
+    "r",
+    "pillar",
+    "inner-bl",
+    "inner-br",
+    "c-alt",
+    "c-alt2"
+   ],
+   [
+    "bl",
+    "b",
+    "br",
+    "pillar-bottom",
+    "platform-l",
+    "platform",
+    "platform-r",
+    "spikes"
+   ],
+   [
+    "tuft",
+    "flower",
+    "rock",
+    "torch",
+    "back",
+    "back-alt",
+    "window",
+    "back-shadow"
+   ],
+   [
+    "slope-up",
+    "slope-down",
+    "gentle-up-1",
+    "gentle-up-2",
+    "gentle-down-1",
+    "gentle-down-2",
+    "stalactite",
+    "vine"
+   ]
+  ],
+  "collision": "solid 0-71, 80-87, 145, 146, 150-153; oneway 72-77; hazard 78, 79, 94, 95; slope-up 129, 144; slope-down 130, 147; slope-up-low 134, 148; slope-up-high 135, 149; slope-down-high 136, 154; slope-down-low 137, 155"
+ },
+ "tilesets": {
+  "eth-office-day": {
+   "image": "generated/tilesets/eth-office-day.png",
+   "source": "wormhole-hq",
+   "columns": 16,
+   "tiles": 336,
+   "palettes": 3,
+   "base": "Daylight office: pale steel-blue panels, teal trim, quiet pale back wall. The window block (108,109,124,125) is a porthole with CLEAR glass: the sky pictures show through it when the Ground layer is empty there. Spikes stay steel. Suggested dimLevel 1-2 (Back wall dimmed).",
+   "stamps": [
+    {
+     "name": "desk",
+     "tile": 160,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": {
+      "oneway": [
+       192,
+       193,
+       194,
+       195
+      ]
+     },
+     "blank": [
+      163,
+      210
+     ],
+     "notes": "office desk 4x4 with a monitor (chart going up); row 2 (desk top) is one-way"
+    },
+    {
+     "name": "window-wall",
+     "tile": 164,
+     "w": 4,
+     "h": 4,
+     "layer": "Back wall",
+     "palette": "office",
+     "collision": "empty",
+     "blank": [
+      183,
+      213,
+      215
+     ],
+     "repeat": "xy",
+     "notes": "curtain-wall window 4x4, Back wall layer, repeats both ways (mullions on its left/top edge); panes are clear so the sky pictures show through: leave the Ground layer empty there"
+    },
+    {
+     "name": "elevator",
+     "tile": 168,
+     "w": 4,
+     "h": 5,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "elevator doors 4x5 with floor indicator; bottom on the floor"
+    },
+    {
+     "name": "chart-screen",
+     "tile": 172,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "wall screen 4x3: candles up, +420%"
+    },
+    {
+     "name": "plant-tall",
+     "tile": 220,
+     "w": 2,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "potted plant 2x4"
+    },
+    {
+     "name": "water-cooler",
+     "tile": 222,
+     "w": 2,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "water cooler 2x4"
+    },
+    {
+     "name": "server-rack",
+     "tile": 224,
+     "w": 2,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "server rack 2x4 with blinkenlights"
+    },
+    {
+     "name": "plant-small",
+     "tile": 226,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "small potted cactus 2x2"
+    },
+    {
+     "name": "coffee-machine",
+     "tile": 228,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "coffee machine 2x2; stand it on a desk or counter"
+    },
+    {
+     "name": "kong-sign",
+     "tile": 258,
+     "w": 8,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "brand",
+     "collision": "empty",
+     "notes": "KONG CORP mounted gold letters 8x2, over the lobby or on a wall"
+    },
+    {
+     "name": "reception",
+     "tile": 282,
+     "w": 6,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "brand",
+     "collision": {
+      "oneway": [
+       282,
+       283,
+       284,
+       285,
+       286,
+       287
+      ]
+     },
+     "notes": "reception desk 6x3; row 0 (marble top) is one-way"
+    },
+    {
+     "name": "ape-bust",
+     "tile": 288,
+     "w": 2,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "brand",
+     "collision": "empty",
+     "notes": "gold ape bust on a plinth 2x3"
+    },
+    {
+     "name": "hodl-poster",
+     "tile": 290,
+     "w": 2,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "brand",
+     "collision": "empty",
+     "notes": "HODL poster 2x3"
+    },
+    {
+     "name": "nft-frame",
+     "tile": 230,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "brand",
+     "collision": "empty",
+     "notes": "framed NFT ape 2x2"
+    }
+   ]
+  },
+  "eth-brownstone-day": {
+   "image": "generated/tilesets/eth-brownstone-day.png",
+   "source": "eth-brownstone",
+   "columns": 16,
+   "tiles": 608,
+   "palettes": 6,
+   "base": "Sunny brick (front: saturated, dark mortar, cream stone cap; back wall: pale salmon brick). Window block = sash window with sky-blue panes (opaque). tuft = grass, flower = yellow/pink, torch = unlit teal lamp, vine = green ivy, spikes = orange traffic cones (still hazard). Suggested dimLevel 1-2.",
+   "stamps": [
+    {
+     "name": "awning-teal-l",
+     "tile": 160,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": {
+      "oneway": [
+       160,
+       161
+      ]
+     },
+     "notes": "teal striped awning, left end. Row 0 is one-way: its rail at y 0-1 is the walking surface. Lay l, m x n, r on one row."
+    },
+    {
+     "name": "awning-teal-m",
+     "tile": 162,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": {
+      "oneway": [
+       162,
+       163
+      ]
+     },
+     "repeat": "x",
+     "notes": "teal striped awning, middle, repeat it. Row 0 is one-way: its rail at y 0-1 is the walking surface. Lay l, m x n, r on one row."
+    },
+    {
+     "name": "awning-teal-r",
+     "tile": 164,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": {
+      "oneway": [
+       164,
+       165
+      ]
+     },
+     "notes": "teal striped awning, right end. Row 0 is one-way: its rail at y 0-1 is the walking surface. Lay l, m x n, r on one row."
+    },
+    {
+     "name": "awning-pink-l",
+     "tile": 166,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": {
+      "oneway": [
+       166,
+       167
+      ]
+     },
+     "notes": "pink striped awning, left end. Row 0 is one-way: its rail at y 0-1 is the walking surface. Lay l, m x n, r on one row."
+    },
+    {
+     "name": "awning-pink-m",
+     "tile": 168,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": {
+      "oneway": [
+       168,
+       169
+      ]
+     },
+     "repeat": "x",
+     "notes": "pink striped awning, middle, repeat it. Row 0 is one-way: its rail at y 0-1 is the walking surface. Lay l, m x n, r on one row."
+    },
+    {
+     "name": "awning-pink-r",
+     "tile": 170,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": {
+      "oneway": [
+       170,
+       171
+      ]
+     },
+     "notes": "pink striped awning, right end. Row 0 is one-way: its rail at y 0-1 is the walking surface. Lay l, m x n, r on one row."
+    },
+    {
+     "name": "awning-yellow-l",
+     "tile": 172,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": {
+      "oneway": [
+       172,
+       173
+      ]
+     },
+     "notes": "yellow striped awning, left end. Row 0 is one-way: its rail at y 0-1 is the walking surface. Lay l, m x n, r on one row."
+    },
+    {
+     "name": "awning-yellow-m",
+     "tile": 174,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": {
+      "oneway": [
+       174,
+       175
+      ]
+     },
+     "repeat": "x",
+     "notes": "yellow striped awning, middle, repeat it. Row 0 is one-way: its rail at y 0-1 is the walking surface. Lay l, m x n, r on one row."
+    },
+    {
+     "name": "awning-yellow-r",
+     "tile": 192,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": {
+      "oneway": [
+       192,
+       193
+      ]
+     },
+     "notes": "yellow striped awning, right end. Row 0 is one-way: its rail at y 0-1 is the walking surface. Lay l, m x n, r on one row."
+    },
+    {
+     "name": "sign-pizza",
+     "tile": 194,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "shop sign; hang over a shop window/awning"
+    },
+    {
+     "name": "sign-gm-cafe",
+     "tile": 200,
+     "w": 8,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "shop sign"
+    },
+    {
+     "name": "sign-nft",
+     "tile": 224,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "shop sign (gallery)"
+    },
+    {
+     "name": "sign-bagels",
+     "tile": 228,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "shop sign"
+    },
+    {
+     "name": "shop-window-pizza",
+     "tile": 234,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "display window at street level; its bottom row sits on the sidewalk"
+    },
+    {
+     "name": "shop-window-cafe",
+     "tile": 256,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "display window at street level; its bottom row sits on the sidewalk"
+    },
+    {
+     "name": "shop-window-nft",
+     "tile": 260,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "display window at street level; its bottom row sits on the sidewalk"
+    },
+    {
+     "name": "shop-window-bagel",
+     "tile": 280,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "display window at street level; its bottom row sits on the sidewalk"
+    },
+    {
+     "name": "shop-door",
+     "tile": 238,
+     "w": 2,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "glass shop door, 2x4; bottom on the sidewalk"
+    },
+    {
+     "name": "hotdog-cart",
+     "tile": 300,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": {
+      "oneway": [
+       301,
+       302
+      ]
+     },
+     "notes": "the Hot Dog Wassie's cart; put the NPC beside it. Row 0 (umbrella top) is one-way."
+    },
+    {
+     "name": "graffiti-wagmi",
+     "tile": 304,
+     "w": 5,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "spray paint; Ground layer over a back wall (clear background)"
+    },
+    {
+     "name": "graffiti-gm",
+     "tile": 309,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "funk",
+     "collision": "empty",
+     "notes": "spray paint; Ground layer over a back wall"
+    },
+    {
+     "name": "billboard",
+     "tile": 336,
+     "w": 8,
+     "h": 6,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "oneway": [
+       336,
+       337,
+       338,
+       339,
+       340,
+       341,
+       342,
+       343,
+       416,
+       417,
+       418,
+       419,
+       420,
+       421,
+       422,
+       423
+      ]
+     },
+     "notes": "giant ETH billboard 8x6 for a rooftop; row 0 (frame top) and row 5 (catwalk) are one-way. Put billboard-legs under it."
+    },
+    {
+     "name": "billboard-legs",
+     "tile": 360,
+     "w": 8,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": "empty",
+     "blank": [
+      360,
+      367,
+      376,
+      383
+     ],
+     "repeat": "y",
+     "notes": "steel legs and braces under the billboard; repeat it downwards"
+    },
+    {
+     "name": "water-tower",
+     "tile": 392,
+     "w": 4,
+     "h": 6,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "oneway": [
+       393,
+       394
+      ]
+     },
+     "notes": "rooftop water tank 4x6; row 0 columns 1-2 (the flat roof top) are one-way"
+    },
+    {
+     "name": "street-tree",
+     "tile": 396,
+     "w": 4,
+     "h": 6,
+     "layer": "Ground",
+     "palette": "nature",
+     "collision": "empty",
+     "blank": [
+      447,
+      460,
+      463
+     ],
+     "notes": "street tree 4x6 with its grate on the bottom row; stand it on the sidewalk"
+    },
+    {
+     "name": "street-lamp",
+     "tile": 432,
+     "w": 2,
+     "h": 6,
+     "layer": "Ground",
+     "palette": "nature",
+     "collision": "empty",
+     "notes": "bishop's-crook lamp post 2x6 (unlit by day); bottom on the sidewalk"
+    },
+    {
+     "name": "fountain",
+     "tile": 434,
+     "w": 6,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "nature",
+     "collision": {
+      "oneway": [
+       466,
+       467,
+       468,
+       469,
+       470,
+       471
+      ]
+     },
+     "blank": [
+      434,
+      439
+     ],
+     "notes": "plaza fountain 6x4; row 2 (basin rim) is one-way"
+    },
+    {
+     "name": "planter",
+     "tile": 328,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "nature",
+     "collision": {
+      "oneway": [
+       344,
+       345,
+       346,
+       347
+      ]
+     },
+     "notes": "rooftop garden bed 4x2; row 1 (the box top) is one-way"
+    },
+    {
+     "name": "bench",
+     "tile": 488,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "nature",
+     "collision": "empty",
+     "notes": "park bench 4x2"
+    },
+    {
+     "name": "hydrant",
+     "tile": 492,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "nature",
+     "collision": "empty",
+     "notes": "fire hydrant"
+    },
+    {
+     "name": "trash-can",
+     "tile": 494,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "nature",
+     "collision": "empty",
+     "notes": "wire trash can (with a banana peel)"
+    },
+    {
+     "name": "news-box",
+     "tile": 498,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "nature",
+     "collision": "empty",
+     "notes": "newspaper box"
+    },
+    {
+     "name": "flower-box",
+     "tile": 264,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "nature",
+     "collision": "empty",
+     "notes": "window flower box 2x1; under a facade window"
+    },
+    {
+     "name": "subway-sign",
+     "tile": 516,
+     "w": 8,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": "empty",
+     "notes": "subway entrance sign 8x2 with the L2 roundel; over the stairs"
+    },
+    {
+     "name": "subway-globe",
+     "tile": 524,
+     "w": 2,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": "empty",
+     "notes": "entrance lamp post 2x4 with the green globe; one each side of the stairs"
+    },
+    {
+     "name": "subway-rail",
+     "tile": 526,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "entrance railing 2x2; repeat it along the stair opening"
+    },
+    {
+     "name": "fire-escape-l",
+     "tile": 528,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "oneway": [
+       544,
+       545
+      ]
+     },
+     "notes": "fire escape balcony 2x2: l, m x n, r. Row 1 is one-way (grate floor at its top)."
+    },
+    {
+     "name": "fire-escape-m",
+     "tile": 530,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "oneway": [
+       546,
+       547
+      ]
+     },
+     "repeat": "x",
+     "notes": "fire escape balcony 2x2: l, m x n, r. Row 1 is one-way (grate floor at its top)."
+    },
+    {
+     "name": "fire-escape-r",
+     "tile": 548,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "oneway": [
+       564,
+       565
+      ]
+     },
+     "notes": "fire escape balcony 2x2: l, m x n, r. Row 1 is one-way (grate floor at its top)."
+    },
+    {
+     "name": "fire-ladder",
+     "tile": 550,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "fire escape ladder 2x2 (decor only, no climbing); repeat it downwards"
+    },
+    {
+     "name": "laundry-line",
+     "tile": 576,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": "empty",
+     "notes": "laundry on a line 6x2; between two fire escapes"
+    },
+    {
+     "name": "ac-unit",
+     "tile": 552,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "oneway": [
+       552,
+       553
+      ]
+     },
+     "notes": "rooftop/window AC unit; row 0 is one-way"
+    },
+    {
+     "name": "satellite-dish",
+     "tile": 554,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": "empty",
+     "notes": "rooftop satellite dish"
+    },
+    {
+     "name": "sidewalk-top",
+     "tile": 284,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "solid": [
+       284,
+       285
+      ]
+     },
+     "repeat": "x",
+     "notes": "solid street-top piece 2x1 (sidewalk); repeat it sideways along the street surface, fill under it with brick c blocks or concrete-fill"
+    },
+    {
+     "name": "road-top",
+     "tile": 500,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "solid": [
+       500,
+       501
+      ]
+     },
+     "repeat": "x",
+     "notes": "solid street-top piece 2x1 (road); repeat it sideways along the street surface, fill under it with brick c blocks or concrete-fill"
+    },
+    {
+     "name": "manhole-top",
+     "tile": 502,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "solid": [
+       502,
+       503
+      ]
+     },
+     "repeat": "x",
+     "notes": "solid street-top piece 2x1 (manhole); repeat it sideways along the street surface, fill under it with brick c blocks or concrete-fill"
+    },
+    {
+     "name": "grate-top",
+     "tile": 558,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "solid": [
+       558,
+       559
+      ]
+     },
+     "repeat": "x",
+     "notes": "solid street-top piece 2x1 (grate); repeat it sideways along the street surface, fill under it with brick c blocks or concrete-fill"
+    },
+    {
+     "name": "concrete-fill",
+     "tile": 574,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "city",
+     "collision": {
+      "solid": [
+       574,
+       575,
+       590,
+       591
+      ]
+     },
+     "repeat": "xy",
+     "notes": "solid concrete fill 2x2; repeats both ways"
+    }
+   ]
+  },
+  "eth-skyscraper-day": {
+   "image": "generated/tilesets/eth-skyscraper-day.png",
+   "source": "eth-skyscraper",
+   "columns": 16,
+   "tiles": 336,
+   "palettes": 4,
+   "base": "Kong Tower lobby: cream limestone blocks with GOLD trim (the old snow cap), pale glass-blue back wall. The arched window block has CLEAR panes (sky pictures show through). tuft/vine are green plants. Suggested dimLevel 1-2.",
+   "stamps": [
+    {
+     "name": "desk",
+     "tile": 160,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": {
+      "oneway": [
+       192,
+       193,
+       194,
+       195
+      ]
+     },
+     "blank": [
+      163,
+      210
+     ],
+     "notes": "office desk 4x4 with a monitor (chart going up); row 2 (desk top) is one-way"
+    },
+    {
+     "name": "window-wall",
+     "tile": 164,
+     "w": 4,
+     "h": 4,
+     "layer": "Back wall",
+     "palette": "office",
+     "collision": "empty",
+     "blank": [
+      183,
+      213,
+      215
+     ],
+     "repeat": "xy",
+     "notes": "curtain-wall window 4x4, Back wall layer, repeats both ways (mullions on its left/top edge); panes are clear so the sky pictures show through: leave the Ground layer empty there"
+    },
+    {
+     "name": "elevator",
+     "tile": 168,
+     "w": 4,
+     "h": 5,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "elevator doors 4x5 with floor indicator; bottom on the floor"
+    },
+    {
+     "name": "chart-screen",
+     "tile": 172,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "wall screen 4x3: candles up, +420%"
+    },
+    {
+     "name": "plant-tall",
+     "tile": 220,
+     "w": 2,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "potted plant 2x4"
+    },
+    {
+     "name": "water-cooler",
+     "tile": 222,
+     "w": 2,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "water cooler 2x4"
+    },
+    {
+     "name": "server-rack",
+     "tile": 224,
+     "w": 2,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "server rack 2x4 with blinkenlights"
+    },
+    {
+     "name": "plant-small",
+     "tile": 226,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "small potted cactus 2x2"
+    },
+    {
+     "name": "coffee-machine",
+     "tile": 228,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "office",
+     "collision": "empty",
+     "notes": "coffee machine 2x2; stand it on a desk or counter"
+    },
+    {
+     "name": "kong-sign",
+     "tile": 258,
+     "w": 8,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "brand",
+     "collision": "empty",
+     "notes": "KONG CORP mounted gold letters 8x2, over the lobby or on a wall"
+    },
+    {
+     "name": "reception",
+     "tile": 282,
+     "w": 6,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "brand",
+     "collision": {
+      "oneway": [
+       282,
+       283,
+       284,
+       285,
+       286,
+       287
+      ]
+     },
+     "notes": "reception desk 6x3; row 0 (marble top) is one-way"
+    },
+    {
+     "name": "ape-bust",
+     "tile": 288,
+     "w": 2,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "brand",
+     "collision": "empty",
+     "notes": "gold ape bust on a plinth 2x3"
+    },
+    {
+     "name": "hodl-poster",
+     "tile": 290,
+     "w": 2,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "brand",
+     "collision": "empty",
+     "notes": "HODL poster 2x3"
+    },
+    {
+     "name": "nft-frame",
+     "tile": 230,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "brand",
+     "collision": "empty",
+     "notes": "framed NFT ape 2x2"
+    }
+   ]
+  },
+  "eth-underground": {
+   "image": "generated/tilesets/eth-underground.png",
+   "source": "eth-subway",
+   "columns": 16,
+   "tiles": 496,
+   "palettes": 5,
+   "base": "Clean NYC subway: light steel panels with violet seams and a teal top stripe; back blocks (back, back-alt, back-shadow) redrawn as cream glazed subway tile in running bond; the window block is a station clock; spikes = steel third rail (hazard). Use stamp wall-band on the Back wall layer for the teal+violet band. Rows from sewer_base on are the Trenches sewer, unchanged and darker by design. Suggested dimLevel 3-5.",
+   "stamps": [
+    {
+     "name": "sign-mainnet-st",
+     "tile": 160,
+     "w": 11,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "subsign",
+     "collision": "empty",
+     "notes": "station name sign: MAINNET ST (L2 roundel); on the platform wall"
+    },
+    {
+     "name": "sign-rollup-sq",
+     "tile": 192,
+     "w": 10,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "subsign",
+     "collision": "empty",
+     "notes": "station name sign: ROLLUP SQ"
+    },
+    {
+     "name": "car-l",
+     "tile": 171,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "subgear",
+     "collision": {
+      "oneway": [
+       171,
+       172,
+       173,
+       174
+      ]
+     },
+     "notes": "parked subway car 4x4 piece: l (cab), m x n (windows+door), r (rear). Row 0 (the roof) is one-way; the body is decor. Stand its wheels (row 3) on the track floor."
+    },
+    {
+     "name": "car-m",
+     "tile": 224,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "subgear",
+     "collision": {
+      "oneway": [
+       224,
+       225,
+       226,
+       227
+      ]
+     },
+     "repeat": "x",
+     "notes": "parked subway car 4x4 piece: l (cab), m x n (windows+door), r (rear). Row 0 (the roof) is one-way; the body is decor. Stand its wheels (row 3) on the track floor."
+    },
+    {
+     "name": "car-r",
+     "tile": 228,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "subgear",
+     "collision": {
+      "oneway": [
+       228,
+       229,
+       230,
+       231
+      ]
+     },
+     "notes": "parked subway car 4x4 piece: l (cab), m x n (windows+door), r (rear). Row 0 (the roof) is one-way; the body is decor. Stand its wheels (row 3) on the track floor."
+    },
+    {
+     "name": "poster-moon",
+     "tile": 232,
+     "w": 3,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "subsign",
+     "collision": "empty",
+     "notes": "station poster 3x4 (crypto joke)"
+    },
+    {
+     "name": "poster-dip",
+     "tile": 235,
+     "w": 3,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "subsign",
+     "collision": "empty",
+     "notes": "station poster 3x4 (crypto joke)"
+    },
+    {
+     "name": "poster-gas",
+     "tile": 288,
+     "w": 3,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "subsign",
+     "collision": "empty",
+     "notes": "station poster 3x4 (crypto joke)"
+    },
+    {
+     "name": "wall-band",
+     "tile": 238,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "subwall",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "subway-tile wall with the teal+violet stripe, Back wall layer, repeat it sideways (matches the back block)"
+    },
+    {
+     "name": "roundel-l2",
+     "tile": 270,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "subsign",
+     "collision": "empty",
+     "notes": "L2 line roundel 2x2"
+    },
+    {
+     "name": "bench",
+     "tile": 291,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "subgear",
+     "collision": "empty",
+     "notes": "station bench 4x2"
+    },
+    {
+     "name": "turnstile",
+     "tile": 295,
+     "w": 2,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "subgear",
+     "collision": "empty",
+     "blank": [
+      295,
+      296
+     ],
+     "notes": "turnstile 2x3"
+    },
+    {
+     "name": "tunnel-light",
+     "tile": 297,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "subgear",
+     "collision": "empty",
+     "notes": "caged tunnel light 2x2, on a wall"
+    },
+    {
+     "name": "ibeam-cap",
+     "tile": 299,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "subgear",
+     "collision": "empty",
+     "notes": "steel column top 2x2 (under a ceiling)"
+    },
+    {
+     "name": "ibeam",
+     "tile": 301,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "subgear",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "steel column 2x2; repeat it downwards"
+    },
+    {
+     "name": "tracks",
+     "tile": 323,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "subgear",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "rails on sleepers 2x1, decor on top of a track floor; repeat sideways"
+    }
+   ],
+   "sewer_base": 352,
+   "sewer_note": "Trenches tiles 448-591 (rows 28-36) appended as-is: new index = trenches index - 448 + sewer_base. Collision copied from studio/tilesets/trenches.json. Arcade module and shaft recipes in reports/studio.md 1b apply after remapping.",
+   "sewer_map": {
+    "448": 352,
+    "449": 353,
+    "450": 354,
+    "451": 355,
+    "452": 356,
+    "453": 357,
+    "454": 358,
+    "455": 359,
+    "456": 360,
+    "457": 361,
+    "458": 362,
+    "459": 363,
+    "460": 364,
+    "461": 365,
+    "462": 366,
+    "463": 367,
+    "464": 368,
+    "465": 369,
+    "466": 370,
+    "467": 371,
+    "468": 372,
+    "469": 373,
+    "470": 374,
+    "471": 375,
+    "472": 376,
+    "473": 377,
+    "474": 378,
+    "475": 379,
+    "476": 380,
+    "477": 381,
+    "478": 382,
+    "479": 383,
+    "480": 384,
+    "481": 385,
+    "482": 386,
+    "483": 387,
+    "484": 388,
+    "485": 389,
+    "486": 390,
+    "487": 391,
+    "488": 392,
+    "489": 393,
+    "490": 394,
+    "491": 395,
+    "492": 396,
+    "493": 397,
+    "494": 398,
+    "495": 399,
+    "496": 400,
+    "497": 401,
+    "498": 402,
+    "499": 403,
+    "500": 404,
+    "501": 405,
+    "502": 406,
+    "503": 407,
+    "504": 408,
+    "505": 409,
+    "506": 410,
+    "507": 411,
+    "508": 412,
+    "509": 413,
+    "510": 414,
+    "511": 415,
+    "512": 416,
+    "513": 417,
+    "514": 418,
+    "515": 419,
+    "516": 420,
+    "517": 421,
+    "518": 422,
+    "519": 423,
+    "520": 424,
+    "521": 425,
+    "522": 426,
+    "523": 427,
+    "524": 428,
+    "525": 429,
+    "526": 430,
+    "527": 431,
+    "528": 432,
+    "529": 433,
+    "530": 434,
+    "531": 435,
+    "532": 436,
+    "533": 437,
+    "534": 438,
+    "535": 439,
+    "536": 440,
+    "537": 441,
+    "538": 442,
+    "539": 443,
+    "540": 444,
+    "541": 445,
+    "542": 446,
+    "543": 447,
+    "544": 448,
+    "545": 449,
+    "546": 450,
+    "547": 451,
+    "548": 452,
+    "549": 453,
+    "550": 454,
+    "551": 455,
+    "552": 456,
+    "553": 457,
+    "554": 458,
+    "555": 459,
+    "556": 460,
+    "557": 461,
+    "558": 462,
+    "559": 463,
+    "560": 464,
+    "561": 465,
+    "562": 466,
+    "563": 467,
+    "564": 468,
+    "565": 469,
+    "566": 470,
+    "567": 471,
+    "568": 472,
+    "569": 473,
+    "570": 474,
+    "571": 475,
+    "572": 476,
+    "573": 477,
+    "574": 478,
+    "575": 479,
+    "576": 480,
+    "577": 481,
+    "578": 482,
+    "579": 483,
+    "580": 484,
+    "581": 485,
+    "582": 486,
+    "583": 487,
+    "584": 488,
+    "585": 489,
+    "586": 490,
+    "587": 491,
+    "588": 492,
+    "589": 493,
+    "590": 494,
+    "591": 495
+   }
+  }
+ },
+ "sewer_map": {
+  "448": 352,
+  "449": 353,
+  "450": 354,
+  "451": 355,
+  "452": 356,
+  "453": 357,
+  "454": 358,
+  "455": 359,
+  "456": 360,
+  "457": 361,
+  "458": 362,
+  "459": 363,
+  "460": 364,
+  "461": 365,
+  "462": 366,
+  "463": 367,
+  "464": 368,
+  "465": 369,
+  "466": 370,
+  "467": 371,
+  "468": 372,
+  "469": 373,
+  "470": 374,
+  "471": 375,
+  "472": 376,
+  "473": 377,
+  "474": 378,
+  "475": 379,
+  "476": 380,
+  "477": 381,
+  "478": 382,
+  "479": 383,
+  "480": 384,
+  "481": 385,
+  "482": 386,
+  "483": 387,
+  "484": 388,
+  "485": 389,
+  "486": 390,
+  "487": 391,
+  "488": 392,
+  "489": 393,
+  "490": 394,
+  "491": 395,
+  "492": 396,
+  "493": 397,
+  "494": 398,
+  "495": 399,
+  "496": 400,
+  "497": 401,
+  "498": 402,
+  "499": 403,
+  "500": 404,
+  "501": 405,
+  "502": 406,
+  "503": 407,
+  "504": 408,
+  "505": 409,
+  "506": 410,
+  "507": 411,
+  "508": 412,
+  "509": 413,
+  "510": 414,
+  "511": 415,
+  "512": 416,
+  "513": 417,
+  "514": 418,
+  "515": 419,
+  "516": 420,
+  "517": 421,
+  "518": 422,
+  "519": 423,
+  "520": 424,
+  "521": 425,
+  "522": 426,
+  "523": 427,
+  "524": 428,
+  "525": 429,
+  "526": 430,
+  "527": 431,
+  "528": 432,
+  "529": 433,
+  "530": 434,
+  "531": 435,
+  "532": 436,
+  "533": 437,
+  "534": 438,
+  "535": 439,
+  "536": 440,
+  "537": 441,
+  "538": 442,
+  "539": 443,
+  "540": 444,
+  "541": 445,
+  "542": 446,
+  "543": 447,
+  "544": 448,
+  "545": 449,
+  "546": 450,
+  "547": 451,
+  "548": 452,
+  "549": 453,
+  "550": 454,
+  "551": 455,
+  "552": 456,
+  "553": 457,
+  "554": 458,
+  "555": 459,
+  "556": 460,
+  "557": 461,
+  "558": 462,
+  "559": 463,
+  "560": 464,
+  "561": 465,
+  "562": 466,
+  "563": 467,
+  "564": 468,
+  "565": 469,
+  "566": 470,
+  "567": 471,
+  "568": 472,
+  "569": 473,
+  "570": 474,
+  "571": 475,
+  "572": 476,
+  "573": 477,
+  "574": 478,
+  "575": 479,
+  "576": 480,
+  "577": 481,
+  "578": 482,
+  "579": 483,
+  "580": 484,
+  "581": 485,
+  "582": 486,
+  "583": 487,
+  "584": 488,
+  "585": 489,
+  "586": 490,
+  "587": 491,
+  "588": 492,
+  "589": 493,
+  "590": 494,
+  "591": 495
+ },
+ "backgrounds": {
+  "eth-day-sky": {
+   "image": "generated/backgrounds/eth-day-sky.png",
+   "tiles": 108,
+   "palettes": 1
+  },
+  "eth-day-skyline": {
+   "image": "generated/backgrounds/eth-day-skyline.png",
+   "tiles": 176,
+   "palettes": 1
+  }
+ }
+}

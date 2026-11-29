@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "name": "Laser grid (BORED KONG's plasma curtain)",
+  "image": "generated/sprites/laser-grid.png",
+  "frame": {
+    "width": 16,
+    "height": 16
+  },
+  "anchor": {
+    "x": 8,
+    "y": 16
+  },
+  "animations": [
+    {
+      "name": "emitter",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 8
+        },
+        {
+          "index": 1,
+          "duration": 4
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "emitter_dead",
+      "frames": [
+        {
+          "index": 2,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "cap",
+      "frames": [
+        {
+          "index": 3,
+          "duration": 8
+        },
+        {
+          "index": 4,
+          "duration": 4
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "cap_dead",
+      "frames": [
+        {
+          "index": 5,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "beam",
+      "frames": [
+        {
+          "index": 6,
+          "duration": 3
+        },
+        {
+          "index": 7,
+          "duration": 3
+        },
+        {
+          "index": 8,
+          "duration": 3
+        },
+        {
+          "index": 9,
+          "duration": 3
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "assets/palettes/sprite.png"
+}

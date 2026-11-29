@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "Rat",
+  "image": "generated/sprites/rat.png",
+  "frame": {
+    "width": 16,
+    "height": 16
+  },
+  "anchor": {
+    "x": 8,
+    "y": 16
+  },
+  "animations": [
+    {
+      "name": "run",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 4
+        },
+        {
+          "index": 1,
+          "duration": 4
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "assets/palettes/sprite.png"
+}

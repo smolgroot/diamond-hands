@@ -534,16 +534,9 @@
   ],
   "backgrounds": [
     {
-      "image": "assets/backgrounds/sol-city-sky.png",
+      "image": "assets/backgrounds/miami-bg.png",
       "parallax": {
-        "x": 0,
-        "y": 0
-      }
-    },
-    {
-      "image": "assets/backgrounds/sol-city-skyline.png",
-      "parallax": {
-        "x": 20,
+        "x": 25,
         "y": 0
       }
     }

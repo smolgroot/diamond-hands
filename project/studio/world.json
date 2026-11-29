@@ -63,7 +63,7 @@
     },
     {
       "room": "eth-subway",
-      "x": 5,
+      "x": 0,
       "y": 17
     },
     {
@@ -79,27 +79,37 @@
     {
       "room": "btc-canyon",
       "x": 0,
-      "y": 19
+      "y": 21
     },
     {
       "room": "btc-town",
       "x": 5,
-      "y": 19
+      "y": 21
     },
     {
       "room": "satoshi-mine",
       "x": 9,
-      "y": 20
+      "y": 22
     },
     {
       "room": "inscriber-vault",
       "x": 12,
-      "y": 22
+      "y": 24
+    },
+    {
+      "room": "eth-plaza",
+      "x": 6,
+      "y": 15
+    },
+    {
+      "room": "eth-sewer",
+      "x": 0,
+      "y": 18
     }
   ],
   "start": "badlands",
   "size": {
     "width": 13,
-    "height": 23
+    "height": 25
   }
 }
