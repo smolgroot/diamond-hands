@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "btc-flag",
+  "image": "generated/sprites/btc-flag.png",
+  "frame": {
+    "width": 16,
+    "height": 32
+  },
+  "anchor": {
+    "x": 2,
+    "y": 32
+  },
+  "animations": [
+    {
+      "name": "wave",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 12
+        },
+        {
+          "index": 1,
+          "duration": 12
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/canyon-life.png"
+}

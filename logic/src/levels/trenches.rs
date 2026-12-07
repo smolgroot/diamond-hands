@@ -187,4 +187,8 @@ pub static TRENCHES: Level = Level {
     studio: false,
     markers: Some(&MARKERS),
     worth: &Worth::DEFAULT,
+    rigs: &[],
+    acts: &[],
+    rest: false,
+    doors: &[],
 };

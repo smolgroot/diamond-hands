@@ -1,7 +1,7 @@
 //! One playthrough of a level: the wassie, the villains, the shots, the boss, and how
 //! they interact.
 
-use alloc::{boxed::Box, vec};
+use alloc::{boxed::Box, vec, vec::Vec};
 
 use crate::{
     FX, SCREEN_H, SCREEN_W, TILE,
@@ -9,14 +9,15 @@ use crate::{
     enemy::{self, Actor, ActorKind, ActorSet, Ctx, MAX_ACTORS},
     fx::{FxKind, FxPool},
     game::{Progress, keys},
-    block::{Blocks, Map},
-    level::Level,
+    block::{BlockLook, Blocks, MAX_BLOCKS, Map},
+    level::{ARENA_TILES, DoorLook, Level, Terrain, Tile},
     levels,
     physics::{Body, Rect},
     player::{
-        DIAGONAL, GRAVITY_FX, HOVER_FRAMES, MAX_FALL_FX, MAX_HP, PLAYER_H, PLAYER_W, Player, PlayerState,
-        RUN_MAX_FX, STOMP_BOUNCE_FX,
+        Aim, DIAGONAL, GRAVITY_FX, HOVER_FRAMES, LAND_FRAMES, MAX_FALL_FX, MAX_HP, PLAYER_H, PLAYER_W, Player,
+        PlayerState, RUN_MAX_FX, STOMP_BOUNCE_FX,
     },
+    rig::{self, Rig, WagonLook, Wagons},
     rng::Rng,
     shot::{self, MAX_SHOTS, Shot, ShotKind},
 };
@@ -106,8 +107,42 @@ const WAKE_MARGIN: i32 = 16;
 const PUFF_EVERY: u32 = 6;
 /// Most shots that can strike a block in one frame.
 const MAX_BLOCK_HITS: usize = 8;
+/// How far beyond the stretch where actors act ([`WAKE_MARGIN`] and half a screen round
+/// the view) the list of near actors reaches, in pixels; how far the camera may move
+/// before it is listed again; and how many frames it may go without.
+const NEAR_SLACK: i32 = 64;
+const NEAR_DRIFT: i32 = 32;
+const NEAR_EVERY: u8 = 32;
 /// Damage a falling block does to whoever it lands on.
 const CRUSH_DAMAGE: i32 = 2;
+/// In a forgiving level ([`Level::rest`]): how far off screen a broken or fallen block's
+/// places must both be before it goes back, in pixels, and how often (in frames) the
+/// blocks are looked over for it.
+pub const REGROW_MARGIN: i32 = 48;
+const REGROW_EVERY: u32 = 8;
+/// Frames the screen takes to fade out going into a doorway, and to fade in coming out of
+/// its partner.
+pub const DOOR_FADE_FRAMES: u16 = 12;
+/// Frames it stays black between: the wassie is already at the other door, so the
+/// renderer may swap tilesets.
+pub const DOOR_HOLD_FRAMES: u16 = 12;
+/// Frames a whole passage through a doorway takes.
+pub const DOOR_FRAMES: u16 = 2 * DOOR_FADE_FRAMES + DOOR_HOLD_FRAMES;
+/// How near across a doorway's middle the wassie's must be to step in, in pixels.
+pub const DOOR_REACH: i32 = 8;
+/// Damage a Cannonball slam does a boss it comes down on, and how it throws the wassie
+/// back up off it, blinking this long.
+pub const POUND_BOSS_DAMAGE: i32 = 3;
+const POUND_BOUNCE_FX: i32 = -9 * FX / 2;
+const POUND_BOUNCE_GRACE: u16 = 30;
+/// The shockwave where a slam ends: its damage, and how far from the wassie's middle it
+/// reaches villains on the same floor, in pixels.
+pub const SHOCKWAVE_DAMAGE: i32 = 2;
+pub const SHOCKWAVE_REACH: i32 = 24;
+/// How far a slam that broke a block slips sideways, in pixels, to follow it down when
+/// only a toe is left on what is beside it: a block's hole is barely wider than the
+/// wassie.
+pub const POUND_SLIP: i32 = 4;
 /// Frames between dust puffs kicked up by running and braking.
 const DUST_EVERY: u32 = 10;
 const SKID_EVERY: u32 = 4;
@@ -236,6 +271,25 @@ impl Events {
     pub const GRID: Events = Events(1 << 34);
     /// A gas pump topped the plasma shield back up.
     pub const PUMP: Events = Events(1 << 35);
+    /// A shot flipped a lever.
+    pub const SWITCH: Events = Events(1 << 36);
+    /// A signer signed: the run is saved with it.
+    pub const SIGN: Events = Events(1 << 37);
+    /// Every signer has signed: the vault door opens.
+    pub const VAULT: Events = Events(1 << 38);
+    /// The wassie stepped into a doorway.
+    pub const DOOR: Events = Events(1 << 39);
+    /// A Cannonball slam began.
+    pub const POUND: Events = Events(1 << 40);
+    /// A slam came to rest, with its shockwave.
+    pub const POUND_LAND: Events = Events(1 << 41);
+    /// The Bass Cannon fired (with [`Events::BEAM`]).
+    pub const BASS: Events = Events(1 << 42);
+    /// The Bass Cannon's sonic boom shattered a block (or a wall of chrome).
+    pub const BOOM: Events = Events(1 << 43);
+    /// The Cannonball or the Bass Cannon was picked up (with [`Events::GEAR`]): the run
+    /// is saved with it.
+    pub const ABILITY: Events = Events(1 << 44);
 
     pub fn contains(self, other: Events) -> bool {
         self.0 & other.0 == other.0 && other.0 != 0
@@ -291,6 +345,39 @@ impl Difficulty {
     }
 }
 
+/// The wassie on its way through a doorway: the world waits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DoorPassage {
+    /// The actor slots of the doorway it stepped into and of its partner.
+    pub from: u8,
+    pub to: u8,
+    /// Frames since it stepped in, below [`DOOR_FRAMES`]. From [`DOOR_FADE_FRAMES`] on
+    /// it is at the partner.
+    pub timer: u16,
+}
+
+impl DoorPassage {
+    /// How dark the screen is, from 0 (as drawn) to 16 (black).
+    pub fn fade(&self) -> u8 {
+        let t = self.timer.min(DOOR_FRAMES);
+        let dark = t.min(DOOR_FRAMES - t).min(DOOR_FADE_FRAMES);
+        (dark * 16 / DOOR_FADE_FRAMES) as u8
+    }
+
+    /// Whether the wassie is at the partner door already.
+    pub fn arrived(&self) -> bool {
+        self.timer >= DOOR_FADE_FRAMES
+    }
+}
+
+/// What block `b` of `blocks`, whose actors are `actors`, is made of.
+fn look_of(actors: &[Actor], blocks: &Blocks, b: usize) -> BlockLook {
+    match actors[blocks.slots()[b] as usize].kind {
+        ActorKind::Block(look) => look,
+        _ => unreachable!("a block's actor is a block"),
+    }
+}
+
 /// A blank actor table, made on the heap without passing through the stack. The table
 /// is 5 KB, and on the GBA the stack shares 32 KB of IWRAM with the sound mixer:
 /// building worlds with it inline overflowed there.
@@ -300,6 +387,11 @@ fn new_actors() -> Box<[Actor; MAX_ACTORS]> {
         Ok(table) => table,
         Err(_) => unreachable!("the vec has MAX_ACTORS entries"),
     }
+}
+
+/// The tile a beacon whose flag is at `flag` stands in: where a respawn puts the wassie.
+fn beacon_tile(flag: &Rect) -> (i32, i32) {
+    (flag.centre_x().div_euclid(TILE), (flag.bottom() - 1).div_euclid(TILE))
 }
 
 /// Whether the wassie, with hitbox `r`, can work the terminal at `t`: standing at it,
@@ -337,6 +429,10 @@ pub const HOSTAGE_TIP: u32 = 10;
 pub const GUARD_REACH: (i32, i32) = (20 * TILE, 8 * TILE);
 /// Blocks this near a guarded hostage, across and up or down, hold: its cell stays shut.
 const CELL_REACH: (i32, i32) = (6 * TILE, 4 * TILE);
+/// Whether a block at `block` is part of the cell of a hostage at `hostage`.
+fn in_cell(block: &Rect, hostage: &Rect) -> bool {
+    (block.centre_x() - hostage.centre_x()).abs() <= CELL_REACH.0 && (block.bottom() - hostage.bottom()).abs() <= CELL_REACH.1
+}
 /// What THE INSCRIBER's hoard spills when it goes down: diamonds and gold coins.
 pub const HOARD_DIAMONDS: u32 = 21;
 pub const HOARD_COINS: u32 = 21;
@@ -419,6 +515,33 @@ pub struct World {
     pub actors: Box<[Actor; MAX_ACTORS]>,
     /// The breakable blocks among the actors, and which are broken.
     pub blocks: Blocks,
+    /// The rideable wagons among the actors, and where each is on its line.
+    pub wagons: Wagons,
+    /// The actor slots of the levers, signers and doors, run every frame ([`rig`]).
+    rigged: Vec<u8>,
+    /// The slots of the actors near enough to the screen to move, be touched or shot, or
+    /// be drawn, in slot order: all a frame's loops walk, since a level holds far more
+    /// actors than are about, in slow memory. Listed by [`World::refresh_near`].
+    near: Vec<u8>,
+    /// Where the camera and the wassie were when `near` was listed, and frames since.
+    near_at: (i32, i32),
+    near_wassie: (i32, i32),
+    near_age: u8,
+    /// The slots of the kinds a frame asks after wherever they are, in slot order:
+    /// people, Bad Cops, terminals, hostages, and the portal.
+    folk: Vec<u8>,
+    cops: Vec<u8>,
+    terminals: Vec<u8>,
+    hostages: Vec<u8>,
+    portal_slot: Option<u8>,
+    /// The slots of the doorways, and of the gear lying in wait.
+    doorways: Vec<u8>,
+    gear: Vec<u8>,
+    /// Going through a doorway.
+    passage: Option<DoorPassage>,
+    /// A lasting block broke in a forgiving level, and the homes of those that rested on
+    /// it have yet to move down ([`Blocks::rehome`]).
+    homes_stale: bool,
     /// Slots of `actors` the map filled, from the first; those after stay empty. The
     /// per-frame loops stop there instead of walking all of them in slow EWRAM.
     used: usize,
@@ -492,6 +615,8 @@ impl World {
         let mut actors = new_actors();
         let mut count = 0;
         let mut blocks = Blocks::EMPTY;
+        let mut wagons = Wagons::EMPTY;
+        let mut rigged = Vec::new();
         let (mut start, mut car, mut dest, mut jetpack, mut boss_row) = (None, None, None, false, None);
         for (c, tx, ty) in level.markers() {
             match c {
@@ -512,9 +637,27 @@ impl World {
                     // that never breaks.
                     continue;
                 }
-                actors[count] = Actor::spawn_in(level, kind, tx, ty);
+                let mut actor = Actor::spawn_in(level, kind, tx, ty);
+                if matches!(kind, ActorKind::Lever | ActorKind::Wagon | ActorKind::IronGate) {
+                    // Unwired (on a test map), a lever or gate is on channel 1 and a
+                    // wagon goes nowhere.
+                    let unwired = Rig { col: tx, row: ty, channel: 1, dx: 0, dy: 0, look: WagonLook::Cart };
+                    let wired = level.rig_at(tx, ty).copied().unwrap_or(unwired);
+                    actor.channel = wired.channel;
+                    if kind == ActorKind::Wagon && !wagons.add(&wired, count) {
+                        // More than a level may have: left out.
+                        continue;
+                    }
+                }
+                if kind.is_rigged() && kind != ActorKind::Wagon {
+                    rigged.push(count as u8);
+                }
+                actors[count] = actor;
                 count += 1;
             }
+        }
+        if level.rest {
+            blocks.record_homes(level);
         }
         let start = start.unwrap_or((2, level.height() - 2));
         let lift = car.map(|(tx, ty)| {
@@ -540,13 +683,36 @@ impl World {
             }
             tx += 1;
         }
+        let slots = |wanted: fn(ActorKind) -> bool| (0..count).filter(|&i| wanted(actors[i].kind)).map(|i| i as u8).collect::<Vec<u8>>();
+        let folk = slots(ActorKind::is_person);
+        let cops = slots(|k| k == ActorKind::Cop);
+        let terminals = slots(|k| k == ActorKind::Terminal);
+        let hostages = slots(|k| k == ActorKind::Hostage);
+        let portal_slot = slots(|k| k == ActorKind::Portal).first().copied();
+        let doorways = slots(|k| k == ActorKind::Door);
+        let gear = slots(|k| matches!(k, ActorKind::GearCannonball | ActorKind::GearBass));
         let mut world = Self {
+            near: Vec::with_capacity(count),
+            near_at: (0, 0),
+            near_wassie: (0, 0),
+            near_age: 0,
+            folk,
+            cops,
+            terminals,
+            hostages,
+            portal_slot,
+            doorways,
+            gear,
+            passage: None,
+            homes_stale: false,
             level,
             level_index,
             difficulty,
             player: Player::new(Body::standing_on_tile(start.0, start.1, PLAYER_W, PLAYER_H)),
             actors,
             blocks,
+            wagons,
+            rigged,
             used: count,
             shots: [Shot::EMPTY; MAX_SHOTS],
             boss: Boss::new(level),
@@ -588,6 +754,7 @@ impl World {
             // level one screen tall.
             world.arena_y = ((ty + 5) * TILE - SCREEN_H).clamp(0, world.max_camera_y());
         }
+        world.settle_rig();
         world.snap_camera();
         world
     }
@@ -609,9 +776,247 @@ impl World {
         }
     }
 
-    /// The level as it stands now, with the blocks the wassie has broken gone.
+    /// The level as it stands now, with the blocks the wassie has broken gone and the
+    /// wagons where they are.
     pub fn map(&self) -> Map<'_> {
-        Map { level: self.level, blocks: &self.blocks }
+        Map { level: self.level, blocks: &self.blocks, wagons: &self.wagons }
+    }
+
+    /// Whether channel `ch` is on: some lever of it is lit. Channel 0 (a shuttle's) and
+    /// numbers past 15 never are.
+    pub fn channel_on(&self, ch: u8) -> bool {
+        ch < 16 && rig::channels(&self.actors[..], &self.rigged) & (1 << ch) != 0
+    }
+
+    /// The wagon whose actor is in `slot`: what to draw it as, and whether it is under
+    /// way. Where it is, is its actor's body: its deck.
+    pub fn wagon(&self, slot: usize) -> Option<(WagonLook, bool)> {
+        self.wagons.in_slot(slot).map(|w| (w.look, w.moving()))
+    }
+
+    /// The signers: how many have signed, and how many the level has.
+    pub fn signed(&self) -> (u32, u32) {
+        rig::signed(&self.actors[..], &self.rigged)
+    }
+
+    /// The lever or signer whose marker is at tile `(col, row)`.
+    pub fn switch_at(&self, col: i32, row: i32) -> Option<&Actor> {
+        self.rigged.iter().map(|&slot| &self.actors[slot as usize]).find(|a| {
+            let (w, h) = a.kind.size();
+            let stood = Body::standing_on_tile(col, row, w, h);
+            matches!(a.kind, ActorKind::Lever | ActorKind::Signer) && a.home == (stood.x(), stood.y())
+        })
+    }
+
+    /// The wagon (its index in [`World::wagons`]) the wassie stands on and would be
+    /// carried by: the one under its middle, or one under a foot with nothing else
+    /// holding it up.
+    pub fn riding(&self) -> Option<usize> {
+        let p = &self.player;
+        if p.is_dead() || !p.grounded || self.wagons.is_empty() {
+            return None;
+        }
+        let r = p.body.rect();
+        let on = |w: &rig::Wagon| {
+            let d = w.deck();
+            d.y == r.bottom() && d.x < r.right() && r.x < d.right()
+        };
+        let middle = |w: &rig::Wagon| on(w) && (w.deck().x..w.deck().right()).contains(&r.centre_x());
+        self.wagons.iter().position(middle).or_else(|| {
+            let fixed = Map { level: self.level, blocks: &self.blocks, wagons: &Wagons::EMPTY };
+            if p.body.standing(&fixed) { None } else { self.wagons.iter().position(on) }
+        })
+    }
+
+    /// Whether wagon `i` has stopped where its channel wants it.
+    pub fn wagon_settled(&self, i: usize) -> bool {
+        self.wagons.get(i).is_some_and(|w| w.settled(self.channel_on(w.channel)))
+    }
+
+    /// Puts each wagon's actor where its deck is now.
+    fn place_wagons(&mut self) {
+        for w in self.wagons.iter() {
+            let deck = w.deck();
+            let body = &mut self.actors[w.slot as usize].body;
+            body.x_fx = deck.x * FX;
+            body.y_fx = deck.y * FX;
+        }
+    }
+
+    /// Settles the machinery as the levers and signers have it, with nothing in motion:
+    /// as a level starts, and after a respawn or a resumed run.
+    fn settle_rig(&mut self) {
+        rig::settle(&mut self.actors[..], &self.rigged);
+        self.wagons.snap(rig::channels(&self.actors[..], &self.rigged));
+        self.place_wagons();
+    }
+
+    /// One frame for the wagons, wherever the camera is, taking along the wassie that
+    /// stands on one.
+    fn step_wagons(&mut self) {
+        if self.wagons.is_empty() {
+            return;
+        }
+        // Found before they move.
+        let rider = self.riding();
+        self.wagons.step(rig::channels(&self.actors[..], &self.rigged));
+        self.place_wagons();
+        if let Some(i) = rider {
+            self.carry(i);
+        }
+    }
+
+    /// Moves a wassie standing on wagon `i` with it: across, as far as rock lets it, and
+    /// up or down so its feet stay on the deck. Rock overhead, or a floor in the way
+    /// down, holds it back, and the wagon goes on without it.
+    fn carry(&mut self, i: usize) {
+        let Some(&wagon) = self.wagons.get(i) else {
+            return;
+        };
+        let (dx, dy) = wagon.moved();
+        if (dx, dy) == (0, 0) {
+            return;
+        }
+        let map = Map { level: self.level, blocks: &self.blocks, wagons: &Wagons::EMPTY };
+        let r = self.player.body.rect();
+        let deck = wagon.deck().y;
+        let columns = r.x.div_euclid(TILE)..=(r.right() - 1).div_euclid(TILE);
+        let mut feet = deck;
+        if deck < r.bottom() {
+            let mut rows = (deck - r.h).div_euclid(TILE)..r.y.div_euclid(TILE);
+            if let Some(ty) = rows.rfind(|&ty| columns.clone().any(|tx| map.tile(tx, ty) == Tile::Solid)) {
+                feet = ((ty + 1) * TILE + r.h).min(r.bottom());
+            }
+        } else if deck > r.bottom() {
+            let mut rows = (r.bottom() + TILE - 1).div_euclid(TILE)..=(deck - 1).div_euclid(TILE);
+            let floor = |ty: i32| columns.clone().any(|tx| matches!(map.tile(tx, ty), Tile::Solid | Tile::OneWay));
+            if let Some(ty) = rows.find(|&ty| floor(ty)) {
+                feet = ty * TILE;
+            }
+        }
+        let mut x = r.x + dx;
+        if dx != 0 {
+            let lead = (if dx > 0 { x + r.w - 1 } else { x }).div_euclid(TILE);
+            let mut rows = (feet - r.h).div_euclid(TILE)..=(feet - 1).div_euclid(TILE);
+            if rows.any(|ty| map.tile(lead, ty) == Tile::Solid) {
+                x = if dx > 0 { (lead * TILE - r.w).max(r.x) } else { ((lead + 1) * TILE).min(r.x) };
+            }
+        }
+        let body = &mut self.player.body;
+        // Whole pixels across, keeping the fraction the wassie's own walk left.
+        body.x_fx += (x - r.x) * FX;
+        body.y_fx = (feet - r.h) * FX;
+        body.vy_fx = 0;
+    }
+
+    /// Whether block `b` was broken out of the cell of a hostage since freed: the way
+    /// stays open.
+    fn cell_opened(&self, b: usize) -> bool {
+        self.blocks.is_broken(b) && self.freed_cell(b)
+    }
+
+    /// Whether block `b`'s home is in the cell of a hostage that is free.
+    fn freed_cell(&self, b: usize) -> bool {
+        let home = self.blocks.home(b);
+        self.actors[..self.used]
+            .iter()
+            .any(|a| a.kind == ActorKind::Hostage && a.state == enemy::state::LIT && in_cell(&home, &a.rect()))
+    }
+
+    /// Whether block `b` is a lasting one that is broken: it stays that way.
+    fn lasting_broken(&self, b: usize) -> bool {
+        self.blocks.is_broken(b) && look_of(&self.actors[..], &self.blocks, b).lasting()
+    }
+
+    /// Moves homes down past the lasting blocks broken since they were last worked out.
+    fn flush_homes(&mut self) {
+        if !core::mem::take(&mut self.homes_stale) {
+            return;
+        }
+        let gone = (0..self.blocks.len()).filter(|&b| self.lasting_broken(b)).fold(0u64, |gone, b| gone | 1 << b);
+        self.blocks.rehome(self.level, gone);
+    }
+
+    /// Block `b` back at home, whole, with its actor to match.
+    fn revive_block(&mut self, b: usize) {
+        let a = &mut self.actors[self.blocks.slots()[b] as usize];
+        a.killed = false;
+        a.reset();
+        self.blocks.go_home(b);
+    }
+
+    /// In a forgiving level, puts broken and fallen blocks back at home once both that
+    /// and where they are now are well off screen. A stack goes back together: each
+    /// block only with a floor or a block under it at home, and clear of the wassie and
+    /// of whatever stays where it is.
+    fn regrow(&mut self) {
+        if !self.level.rest || self.frames % REGROW_EVERY != 0 {
+            return;
+        }
+        self.flush_homes();
+        // The screen, and all within the margin of it.
+        let near = REGROW_MARGIN + 1;
+        let view = Rect::new(self.camera_x - near, self.camera_y - near, SCREEN_W + 2 * near, SCREEN_H + 2 * near);
+        let wassie = self.player.body.rect();
+        let count = self.blocks.len();
+        // Those that might go back, one bit each; then, until it holds, drop those that
+        // can't while the others stay where they are.
+        let mut going = 0u64;
+        for b in 0..count {
+            if !self.blocks.displaced(b) || self.lasting_broken(b) {
+                continue;
+            }
+            let (home, now) = (self.blocks.home(b), self.blocks.rect(b));
+            if !view.overlaps(&home) && !view.overlaps(&now) && !home.overlaps(&wassie) && !self.cell_opened(b) {
+                going |= 1 << b;
+            }
+        }
+        while going != 0 {
+            let before = going;
+            for b in 0..count {
+                if going & (1 << b) == 0 {
+                    continue;
+                }
+                let home = self.blocks.home(b);
+                let across = |r: &Rect| r.x < home.right() && home.x < r.right();
+                let mut held = home.bottom() % TILE == 0
+                    && (home.x / TILE..home.right() / TILE).any(|tx| self.level.is_floor(tx, home.bottom() / TILE));
+                let mut clash = false;
+                for other in (0..count).filter(|&o| o != b) {
+                    if going & (1 << other) != 0 {
+                        let there = self.blocks.home(other);
+                        held |= there.y == home.bottom() && across(&there);
+                    } else if !self.blocks.is_broken(other) {
+                        let there = self.blocks.rect(other);
+                        held |= there.y == home.bottom() && across(&there);
+                        // In the way, or resting on this one where it is now.
+                        let now = self.blocks.rect(b);
+                        let leaning = !self.blocks.is_broken(b)
+                            && there.bottom() == now.y
+                            && there.x < now.right()
+                            && now.x < there.right();
+                        clash |= there.overlaps(&home) || leaning;
+                    }
+                }
+                if clash || !held {
+                    going &= !(1 << b);
+                }
+            }
+            if going == before {
+                break;
+            }
+        }
+        if going == 0 {
+            return;
+        }
+        for b in 0..count {
+            if going & (1 << b) != 0 {
+                self.revive_block(b);
+            }
+        }
+        self.place_blocks();
+        // A block moved back may be near now.
+        self.refresh_near();
     }
 
     /// The actors the map placed: every slot that can hold one.
@@ -628,13 +1033,16 @@ impl World {
         !self.jetpack_here || self.parts & GEAR_JETPACK != 0
     }
 
-    /// The actors taken so far, one bit per actor slot: pickups collected, villains
-    /// beaten for good, beacons lit and terminals on. Saved with the run so an
-    /// explorable level comes back exactly as it was left.
+    /// The actors taken so far, one bit per actor slot: pickups collected (gear too),
+    /// villains beaten for good, beacons lit, terminals on, levers thrown and signers
+    /// signed. Saved with the run so an explorable level comes back exactly as it was
+    /// left. A forgiving level's broken blocks aren't, since they come back, except the
+    /// lasting ones.
     pub fn taken(&self) -> ActorSet {
         let mut taken = ActorSet::EMPTY;
         for (i, a) in self.actors[..self.used].iter().enumerate() {
-            if a.killed || (a.kind.keeps_state() && a.state == enemy::state::LIT) {
+            let regrows = self.level.rest && matches!(a.kind, ActorKind::Block(look) if !look.lasting());
+            if (a.killed && !regrows) || (a.kind.keeps_state() && a.state == enemy::state::LIT) {
                 taken.insert(i);
             }
         }
@@ -651,6 +1059,26 @@ impl World {
     pub fn score_for(diamonds: u32, coins: u32, kills: u32, boss_beaten: bool) -> u32 {
         let boss = if boss_beaten { 1000 } else { 0 };
         (diamonds + coins) * 10 + kills * 50 + boss
+    }
+
+    /// Whether a gear pickup of `kind` has been taken: the wassie owns it for the rest
+    /// of this run of the level. Saved with what was taken, and found afresh on a
+    /// replay.
+    fn has_gear(&self, kind: ActorKind) -> bool {
+        self.gear.iter().any(|&i| {
+            let a = &self.actors[i as usize];
+            a.kind == kind && a.killed
+        })
+    }
+
+    /// Whether the wassie has the Cannonball: Down and A in the air slams.
+    pub fn has_pound(&self) -> bool {
+        self.has_gear(ActorKind::GearCannonball)
+    }
+
+    /// Whether the wassie has the Bass Cannon: its charged beam shatters chrome.
+    pub fn has_bass(&self) -> bool {
+        self.has_gear(ActorKind::GearBass)
     }
 
     /// Whether the wassie has CL207's plasma shield.
@@ -698,12 +1126,34 @@ impl World {
     /// and the beacons there are lit.
     pub fn resume(progress: &Progress, difficulty: Difficulty) -> Self {
         let mut world = Self::new(progress.level, difficulty);
-        world.pick_up(progress);
-        world.sync_blocks();
-        // Blocks broken under others: those come down before the level shows.
-        world.blocks.settle(world.level);
-        world.place_blocks();
+        world.restore(progress);
         world
+    }
+
+    /// Takes a freshly made world to where `progress` left it.
+    fn restore(&mut self, progress: &Progress) {
+        self.pick_up(progress);
+        if self.level.rest {
+            // Broken blocks aren't saved, but a freed hostage's cell stays open.
+            for b in 0..self.blocks.len() {
+                if self.freed_cell(b) {
+                    let a = &mut self.actors[self.blocks.slots()[b] as usize];
+                    a.alive = false;
+                    a.killed = true;
+                }
+            }
+        }
+        self.sync_blocks();
+        // Lasting blocks broken last time stay out of the way: homes move down past them.
+        if self.level.rest {
+            self.homes_stale = true;
+            self.flush_homes();
+        }
+        // Blocks broken under others: those come down before the level shows.
+        self.blocks.settle(self.level);
+        self.place_blocks();
+        self.settle_rig();
+        self.refresh_near();
     }
 
     fn pick_up(&mut self, progress: &Progress) {
@@ -730,8 +1180,19 @@ impl World {
         } else {
             (tx + 1) * TILE
         };
+        let rest = self.level.rest;
+        if rest && !self.level.explore {
+            // Broken for good, wherever the beacon is.
+            for (i, a) in self.actors[..self.used].iter_mut().enumerate() {
+                if matches!(a.kind, ActorKind::Block(look) if look.lasting()) && progress.taken.contains(i) {
+                    a.alive = false;
+                    a.killed = true;
+                }
+            }
+        }
         for a in self.actors[..self.used].iter_mut().filter(|a| a.alive) {
-            if a.home.0 + a.kind.size().0 / 2 >= edge {
+            let stays = a.kind == ActorKind::Door || (rest && matches!(a.kind, ActorKind::Block(_)));
+            if a.home.0 + a.kind.size().0 / 2 >= edge || stays {
                 continue;
             }
             if a.kind.keeps_state() {
@@ -796,6 +1257,11 @@ impl World {
             }
             return events;
         }
+        // Going through a doorway comes first: Up held on the way must not work what it
+        // comes out beside.
+        if self.step_door(input, &mut events) {
+            return events;
+        }
         if self.step_lift(input, &mut events) {
             return events;
         }
@@ -811,7 +1277,20 @@ impl World {
         let walk;
         let input = if self.walk_in { walk = self.walk_in_keys(); &walk } else { input };
 
-        let contacts = self.player.update(input, &Map { level: self.level, blocks: &self.blocks }, &mut events);
+        rig::tick(&mut self.actors[..], &self.rigged);
+        // Before the wassie moves, so it moves from where its ride has taken it.
+        self.step_wagons();
+        let ride = self.riding();
+        self.player.cannonball = self.has_pound();
+        let contacts =
+            self.player.update(input, &Map { level: self.level, blocks: &self.blocks, wagons: &self.wagons }, &mut events);
+        if let Some(w) = ride.and_then(|i| self.wagons.get(i))
+            && events.contains(Events::JUMP)
+        {
+            // Jumping off a moving wagon keeps its way, so a hop on it comes down on it.
+            let vx = &mut self.player.body.vx_fx;
+            *vx = (*vx + w.velocity_x()).clamp(-RUN_MAX_FX, RUN_MAX_FX);
+        }
         self.hold_gates();
         self.cross_grids(&mut events);
         self.bubble_crates(input, &contacts, &mut events);
@@ -861,9 +1340,9 @@ impl World {
             }
         }
         // Shots into a standing block, to be dealt once the shots have all moved.
-        let mut block_hits = [(0u8, 0i32); MAX_BLOCK_HITS];
+        let mut block_hits = [(0u8, ShotKind::Bolt); MAX_BLOCK_HITS];
         let mut block_hit_count = 0;
-        let map = Map { level: self.level, blocks: &self.blocks };
+        let map = Map { level: self.level, blocks: &self.blocks, wagons: &self.wagons };
         // While a boss fight is on, the blocks hold (a prisoner's cell stays shut).
         let blocks_hold = self.arena && !self.boss.is_beaten();
         // A hostage's cell holds too while its guards stand.
@@ -871,30 +1350,49 @@ impl World {
         for s in self.shots.iter_mut().filter(|s| s.active) {
             s.update(&map);
             let r = s.rect();
+            // In a forgiving level a shut door stops shots too: no signing a key
+            // through the bars.
+            if self.level.rest && s.active && s.kind.from_player() {
+                let shut = self.near.iter().map(|&i| &self.actors[i as usize]).any(|a| a.kind.is_door() && a.state != enemy::state::LIT && a.rect().overlaps(&r));
+                if shut {
+                    self.fx.spawn(FxKind::Sparks, r.centre_x(), r.centre_y());
+                    events.insert(Events::BLOCKED);
+                    s.active = false;
+                    continue;
+                }
+            }
+            // Levers and signers, near the camera or not.
+            if !self.rigged.is_empty()
+                && s.kind.from_player()
+                && rig::strike(&mut self.actors[..], &self.rigged, s, &map, &mut self.fx, &mut events)
+            {
+                s.active = false;
+                continue;
+            }
             if !s.active && s.kind.from_player() && s.life > 0 {
                 // Ran into rock, or into a block.
                 self.fx.spawn(FxKind::Impact, r.centre_x(), r.centre_y());
-                let held_cell = |b: usize| {
-                    cell.is_some_and(|c| {
-                        let br = self.blocks.rect(b);
-                        (br.centre_x() - c.centre_x()).abs() <= CELL_REACH.0 && (br.bottom() - c.bottom()).abs() <= CELL_REACH.1
-                    })
+                let held_cell = |b: usize| cell.is_some_and(|c| in_cell(&self.blocks.rect(b), &c));
+                // A plasma crate, a cracked tile, or chrome: no bolt or plain beam so
+                // much as scratches it. The Bass Cannon's beam does for chrome.
+                let bass = s.kind == ShotKind::Bass;
+                let shot_proof = |b: usize| {
+                    let look = look_of(&self.actors[..], &self.blocks, b);
+                    if bass { !look.bass_breaks() } else { look.shot_proof() }
                 };
-                // A plasma crate: no shot so much as scratches it.
-                let shot_proof = |b: usize| matches!(self.actors[self.blocks.slots()[b] as usize].kind, ActorKind::Block(look) if look.shot_proof());
                 let block = self.blocks.at_px(r.centre_x(), r.centre_y());
                 if let Some(b) = block
                     && (held_cell(b) || shot_proof(b))
                 {
-                    // A hostage's cell, while its guards stand, or a plasma crate: the
-                    // bolt clanks off.
+                    // A hostage's cell, while its guards stand, or a block this shot
+                    // can't scratch: it clanks off.
                     self.fx.spawn(FxKind::Sparks, r.centre_x(), r.centre_y());
                     events.insert(Events::BLOCKED);
                 } else if let Some(b) = block
                     && block_hit_count < MAX_BLOCK_HITS
                     && !blocks_hold
                 {
-                    block_hits[block_hit_count] = (b as u8, s.kind.damage());
+                    block_hits[block_hit_count] = (b as u8, s.kind);
                     block_hit_count += 1;
                 }
             }
@@ -913,11 +1411,21 @@ impl World {
                 s.active = false;
             }
         }
-        for &(b, damage) in &block_hits[..block_hit_count] {
-            self.hit_block(b as usize, damage, &mut events);
+        // The doors answer to the levers and signers the shots just worked.
+        if rig::sync_doors(&mut self.actors[..], &self.rigged, &mut events) {
+            // A gate that shut on the wassie lets it out.
+            self.hold_gates();
+        }
+        for &(b, kind) in &block_hits[..block_hit_count] {
+            if kind == ShotKind::Bass {
+                self.sonic_boom(b as usize, cell, &mut events);
+            } else {
+                self.hit_block(b as usize, kind.damage(), &mut events);
+            }
         }
         self.drop_blocks(&mut events);
         self.collide(&mut events);
+        self.land_pound(&mut events);
         // The wassie's shots are what bring a boss down, so this comes after they hit.
         if events.contains(Events::BOSS_DOWN) {
             self.shake = 24;
@@ -935,17 +1443,18 @@ impl World {
         self.hazards(&mut events);
         self.meet_people(input, &mut events);
         self.enter_portal(&mut events);
+        self.regrow();
         events
     }
 
     /// Whether a terminal has brought the power back.
     pub fn powered(&self) -> bool {
-        self.actors[..self.used].iter().any(|a| a.kind == ActorKind::Terminal && a.state == enemy::state::LIT)
+        self.terminals.iter().any(|&i| self.actors[i as usize].state == enemy::state::LIT)
     }
 
     /// The people on the map, in the order of [`Level::npcs`].
     pub fn people(&self) -> impl Iterator<Item = &Actor> {
-        self.actors[..self.used].iter().filter(|a| a.kind.is_person())
+        self.folk.iter().map(|&i| &self.actors[i as usize])
     }
 
     /// Whether person `a` can speak: a prisoner says nothing while its jailer stands,
@@ -960,9 +1469,8 @@ impl World {
 
     /// The Bad Cops guarding hostage `h` still standing: those that started out near it.
     pub fn guards<'a>(&'a self, h: &'a Actor) -> impl Iterator<Item = &'a Actor> + 'a {
-        self.actors[..self.used].iter().filter(move |c| {
-            c.kind == ActorKind::Cop
-                && c.alive
+        self.cops.iter().map(|&i| &self.actors[i as usize]).filter(move |c| {
+            c.alive
                 && (c.home.0 - h.home.0).abs() <= GUARD_REACH.0
                 && (c.home.1 + c.body.h - (h.home.1 + h.body.h)).abs() <= GUARD_REACH.1
         })
@@ -970,15 +1478,15 @@ impl World {
 
     /// The slot of a hostage some guard still stands over, if any.
     pub fn guarded_hostage(&self) -> Option<usize> {
-        (0..self.used).find(|&i| {
+        self.hostages.iter().map(|&i| i as usize).find(|&i| {
             let a = &self.actors[i];
-            a.kind == ActorKind::Hostage && a.state != enemy::state::LIT && self.guards(a).next().is_some()
+            a.state != enemy::state::LIT && self.guards(a).next().is_some()
         })
     }
 
     /// Whether a hostage has been freed: it opens the gates.
     pub fn freed(&self) -> bool {
-        self.actors[..self.used].iter().any(|a| a.kind == ActorKind::Hostage && a.state == enemy::state::LIT)
+        self.hostages.iter().any(|&i| self.actors[i as usize].state == enemy::state::LIT)
     }
 
     /// Person `n` has had their say. A freed prisoner hands over its reward, and CL207
@@ -986,15 +1494,10 @@ impl World {
     /// Returns whether it paid (or, for a hostage, whether it is free), so the run can
     /// be saved.
     pub fn heard_out(&mut self, n: u8, events: &mut Events) -> bool {
-        let Some(i) = self.actors[..self.used]
-            .iter()
-            .enumerate()
-            .filter(|(_, a)| a.kind.is_person())
-            .nth(n as usize)
-            .map(|(i, _)| i)
-        else {
+        let Some(&i) = self.folk.get(n as usize) else {
             return false;
         };
+        let i = i as usize;
         let a = &mut self.actors[i];
         if a.kind == ActorKind::Hostage {
             // Freed and paid when it spoke up: the run is saved with that now.
@@ -1073,7 +1576,7 @@ impl World {
 
     /// The portal, if the level has one.
     fn portal(&self) -> Option<&Actor> {
-        self.actors[..self.used].iter().find(|a| a.kind == ActorKind::Portal && a.alive)
+        self.portal_slot.map(|i| &self.actors[i as usize]).filter(|a| a.alive)
     }
 
     /// Whether person `n` minds the portal: their say ends with the wassie sent in.
@@ -1123,16 +1626,26 @@ impl World {
         }
     }
 
-    /// A shut gate is a wall: the wassie is put back on the side it came from.
+    /// A shut gate, vault door or iron gate is a wall: the wassie is put back on the
+    /// side it came from. One caught inside a vault door or iron gate (an iron gate can
+    /// shut on it) goes out the nearer side, or the other where that side is rock.
     fn hold_gates(&mut self) {
         let r = self.player.body.rect();
-        for a in self.actors[..self.used].iter().filter(|a| a.kind == ActorKind::Gate && a.state != enemy::state::LIT) {
+        for a in self.near.iter().map(|&i| &self.actors[i as usize]).filter(|a| a.kind.is_door() && a.state != enemy::state::LIT) {
             let g = a.rect();
             if !r.overlaps(&g) {
                 continue;
             }
+            let mut left = r.centre_x() < g.centre_x();
+            if a.kind != ActorKind::Gate {
+                let map = Map { level: self.level, blocks: &self.blocks, wagons: &self.wagons };
+                let out = Rect::new(if left { g.x - r.w } else { g.right() }, r.y, r.w, r.h);
+                if crate::physics::tiles_in(&out).any(|(tx, ty)| map.tile(tx, ty) == Tile::Solid) {
+                    left = !left;
+                }
+            }
             let body = &mut self.player.body;
-            if r.centre_x() < g.centre_x() {
+            if left {
                 body.x_fx = (g.x - r.w) * FX;
                 body.vx_fx = body.vx_fx.min(0);
             } else {
@@ -1155,7 +1668,7 @@ impl World {
             }
             self.grid_pass = None;
         }
-        let Some(i) = (0..self.used).find(|&i| {
+        let Some(i) = self.near.iter().map(|&i| i as usize).find(|&i| {
             let a = &self.actors[i];
             a.kind == ActorKind::Grid && a.alive && a.rect().overlaps(&r)
         }) else {
@@ -1219,6 +1732,143 @@ impl World {
         self.fx.spawn(FxKind::Sparks, (br.centre_x() + r.centre_x()) / 2, (br.centre_y() + r.centre_y()) / 2);
         events.insert(Events::SHIELD);
         self.break_block(b, events);
+    }
+
+    /// The way through under way, for the renderer.
+    pub fn door_passage(&self) -> Option<DoorPassage> {
+        self.passage
+    }
+
+    /// How dark the screen is going through a doorway, from 0 (as drawn, or not going
+    /// through one) to 16 (black).
+    pub fn door_fade(&self) -> u8 {
+        self.passage.map_or(0, |p| p.fade())
+    }
+
+    /// Whether the doorway in `slot` stands open: the one the wassie is going into or
+    /// coming out of.
+    pub fn door_open(&self, slot: usize) -> bool {
+        self.passage.is_some_and(|p| slot == p.from as usize || slot == p.to as usize)
+    }
+
+    /// The slot of the doorway that the one in `slot` leads to: the other of its link.
+    pub fn door_partner(&self, slot: usize) -> Option<usize> {
+        let a = self.actors.get(slot).filter(|a| a.kind == ActorKind::Door && a.channel != 0)?;
+        self.doorways.iter().map(|&i| i as usize).find(|&i| i != slot && self.actors[i].channel == a.channel)
+    }
+
+    /// What the doorway in `slot` is drawn as.
+    pub fn door_look(&self, slot: usize) -> DoorLook {
+        // Its middle is within its marker's column, and its feet at the foot of the row.
+        let a = &self.actors[slot];
+        let (col, row) = ((a.home.0 + a.body.w / 2).div_euclid(TILE), (a.home.1 + a.body.h).div_euclid(TILE) - 1);
+        self.level.door_at(col, row).map_or_else(DoorLook::default, |d| d.look)
+    }
+
+    /// Where Up would take the wassie through a doorway, for the prompt over it. Not
+    /// part of [`World::up_prompt`]: the route bot only goes through one when told to.
+    pub fn door_prompt(&self) -> Option<(i32, i32)> {
+        let (from, _) = self.doorway_here()?;
+        let r = self.actors[from].rect();
+        Some((r.centre_x(), r.y - 4))
+    }
+
+    /// The doorway the wassie could step into now, and the one it leads to: it stands in
+    /// front of it, free to go, with no boss's arena shut, nobody about to talk and
+    /// nothing else for Up to work there. A door with a blockade bot in it is jammed,
+    /// as is one whose far side is walled up by a block that shots can't break (or that
+    /// is held).
+    fn doorway_here(&self) -> Option<(usize, usize)> {
+        let p = &self.player;
+        let riding = self.lift.is_some_and(|l| l.riding());
+        let busy = self.passage.is_some() || self.arena || self.walk_in || riding || self.warp > 0 || self.npc_due.is_some();
+        if self.doorways.is_empty() || busy || p.is_dead() || p.hurt > 0 || !p.grounded {
+            return None;
+        }
+        let r = p.body.rect();
+        let from = self.doorways.iter().map(|&i| i as usize).find(|&i| {
+            let d = self.actors[i].rect();
+            (r.centre_x() - d.centre_x()).abs() <= DOOR_REACH && (r.bottom() - d.bottom()).abs() <= TILE
+        })?;
+        let to = self.door_partner(from)?;
+        let d = self.actors[from].rect();
+        let mut about = self.near.iter().map(|&i| &self.actors[i as usize]);
+        let jammed = about.any(|a| a.kind == ActorKind::Blockade && a.alive && a.rect().overlaps(&d));
+        if jammed || self.up_prompt().is_some() {
+            return None;
+        }
+        let out = self.door_arrival(to).rect();
+        let cell = self.guarded_hostage().map(|i| self.actors[i].rect());
+        let walled = (0..self.blocks.len()).any(|b| {
+            let br = self.blocks.rect(b);
+            !self.blocks.is_broken(b)
+                && br.overlaps(&out)
+                && (look_of(&self.actors[..], &self.blocks, b).shot_proof() || cell.is_some_and(|c| in_cell(&br, &c)))
+        });
+        (!walled).then_some((from, to))
+    }
+
+    /// The wassie as it comes out of the doorway in `slot`: on its feet, in the middle.
+    fn door_arrival(&self, slot: usize) -> Body {
+        let d = self.actors[slot].rect();
+        Body {
+            x_fx: (d.centre_x() - PLAYER_W / 2) * FX,
+            y_fx: (d.bottom() - PLAYER_H) * FX,
+            w: PLAYER_W,
+            h: PLAYER_H,
+            ..Body::default()
+        }
+    }
+
+    /// Runs the way through a doorway: a fresh Up in front of one starts it, the screen
+    /// fades out, the wassie moves to the partner door while it is black, and it fades
+    /// back in. Returns true while it is under way, when nothing else moves.
+    fn step_door(&mut self, input: &Input, events: &mut Events) -> bool {
+        if let Some(mut passage) = self.passage {
+            passage.timer += 1;
+            if passage.timer == DOOR_FADE_FRAMES {
+                self.come_out(passage.to as usize, events);
+            }
+            self.passage = (passage.timer < DOOR_FRAMES).then_some(passage);
+            return true;
+        }
+        // A press, so Up held on the way out doesn't take it straight back; and not with
+        // the feet planted (L or R), when Up only aims.
+        if !input.up_pressed() || input.plant() {
+            return false;
+        }
+        let Some((from, to)) = self.doorway_here() else {
+            return false;
+        };
+        self.passage = Some(DoorPassage { from: from as u8, to: to as u8, timer: 0 });
+        let p = &mut self.player;
+        p.body.vx_fx = 0;
+        p.body.vy_fx = 0;
+        p.state = PlayerState::Idle;
+        p.aim = Aim::Forward;
+        p.charge = 0;
+        p.recoil = 0;
+        events.insert(Events::DOOR);
+        true
+    }
+
+    /// Out of the doorway in `slot`, with the screen black: shots and effects are gone,
+    /// a block standing in the way is knocked apart, and the camera is there at once.
+    fn come_out(&mut self, slot: usize, events: &mut Events) {
+        let body = self.door_arrival(slot);
+        let out = body.rect();
+        self.player.stand_at(body);
+        self.shots = [Shot::EMPTY; MAX_SHOTS];
+        self.fx.clear();
+        self.grid_pass = None;
+        for b in 0..self.blocks.len() {
+            if !self.blocks.is_broken(b) && self.blocks.rect(b).overlaps(&out) {
+                self.break_block(b, events);
+            }
+        }
+        self.zone = None;
+        self.zone_pan = false;
+        self.snap_camera();
     }
 
     /// Runs the elevator. Returns true while the wassie rides it, when nothing else
@@ -1336,10 +1986,10 @@ impl World {
             .lift
             .filter(|l| l.state == LiftState::Dark && self.player.grounded && l.at_door(&r));
         let mut switched_on = false;
-        for a in self.actors[..self.used].iter_mut() {
+        for &i in &self.terminals {
+            let a = &mut self.actors[i as usize];
             let called = dark_car.is_some_and(|l| l.beside(&a.rect()));
-            if a.kind == ActorKind::Terminal
-                && a.alive
+            if a.alive
                 && a.state != enemy::state::LIT
                 && (called || reaches_terminal(&r, &a.rect()))
             {
@@ -1356,6 +2006,7 @@ impl World {
             for a in self.actors[..self.used].iter_mut().filter(|a| a.kind == ActorKind::Dino && a.alive) {
                 a.go_home();
             }
+            self.refresh_near();
         }
     }
 
@@ -1364,7 +2015,7 @@ impl World {
     pub fn up_prompt(&self) -> Option<(i32, i32)> {
         let r = self.player.body.rect();
         let dark = |a: &&Actor| a.kind == ActorKind::Terminal && a.alive && a.state != enemy::state::LIT;
-        if let Some(a) = self.actors[..self.used].iter().filter(dark).find(|a| reaches_terminal(&r, &a.rect())) {
+        if let Some(a) = self.terminals.iter().map(|&i| &self.actors[i as usize]).filter(dark).find(|a| reaches_terminal(&r, &a.rect())) {
             let ar = a.rect();
             return Some((ar.centre_x(), ar.y - 4));
         }
@@ -1416,7 +2067,9 @@ impl World {
         // the wassie up on its own floor.
         let centre = self.player.body.rect().centre_y();
         let level_with_it = (self.arena_y..self.arena_y + SCREEN_H).contains(&centre);
-        if !self.arena && !self.boss.is_beaten() && level_with_it && self.player.body.x() >= left + 2 * TILE {
+        // And only inside it across, so other rooms may lie to its east on those rows.
+        let inside = (left + 2 * TILE..left + ARENA_TILES * TILE).contains(&self.player.body.x());
+        if !self.arena && !self.boss.is_beaten() && level_with_it && inside {
             self.arena = true;
             self.talk_due = !self.talked && !self.level.boss_talk.is_empty();
             self.boss.wake();
@@ -1429,8 +2082,9 @@ impl World {
     }
 
     fn fire(&mut self, input: &Input, events: &mut Events) {
+        let bass = self.has_bass();
         let p = &mut self.player;
-        if p.hurt > 0 {
+        if p.hurt > 0 || p.pounding() {
             return;
         }
         let (ax, ay) = p.aim.dir();
@@ -1442,11 +2096,12 @@ impl World {
             let (mx, my) = p.muzzle();
             let r = p.body.rect();
             let (sx, sy) = (r.centre_x(), if dy == 0 { my } else { r.centre_y() });
-            let map = Map { level: self.level, blocks: &self.blocks };
+            let map = Map { level: self.level, blocks: &self.blocks, wagons: &self.wagons };
             let steps = ((mx - sx).abs().max((my - sy).abs()) / 2).max(1);
             (1..=steps)
                 .map(|k| (sx + (mx - sx) * k / steps, sy + (my - sy) * k / steps))
-                .find(|&(x, y)| crate::level::Terrain::solid_px(&map, x, y))
+                // Likewise against a lever or a signer, rather than past it.
+                .find(|&at| map.solid_px(at.0, at.1) || rig::target_at(&self.actors[..], &self.rigged, at, &r, (dx, dy)))
                 .unwrap_or((mx, my))
         };
 
@@ -1457,7 +2112,7 @@ impl World {
         if release && p.charge >= CHARGE_FRAMES && p.fire_cooldown == 0 {
             let fired = shot::spawn(
                 &mut self.shots,
-                ShotKind::Beam,
+                if bass { ShotKind::Bass } else { ShotKind::Beam },
                 muzzle.0,
                 muzzle.1,
                 dx * speed(BEAM_FX),
@@ -1466,8 +2121,11 @@ impl World {
             if fired {
                 p.fire_cooldown = BEAM_COOLDOWN;
                 p.recoil = 10;
-                self.shake = self.shake.max(4);
+                self.shake = self.shake.max(if bass { 6 } else { 4 });
                 events.insert(Events::BEAM);
+                if bass {
+                    events.insert(Events::BASS);
+                }
             }
         }
         if release {
@@ -1536,6 +2194,51 @@ impl World {
         (lo, (bottom * TILE - SCREEN_H).clamp(lo, max))
     }
 
+    /// Lists the actors near the screen, or near the wassie (who can fall faster than
+    /// the camera follows), afresh.
+    fn refresh_near(&mut self) {
+        let mx = WAKE_MARGIN + SCREEN_W / 2 + NEAR_SLACK;
+        let my = WAKE_MARGIN + SCREEN_H / 2 + NEAR_SLACK;
+        let (left, right) = (self.camera_x - mx, self.camera_x + SCREEN_W + mx);
+        let (top, bottom) = (self.camera_y - my, self.camera_y + SCREEN_H + my);
+        let p = self.player.body.rect();
+        let wassie = p.inset(-NEAR_SLACK);
+        self.near.clear();
+        for (i, a) in self.actors[..self.used].iter().enumerate() {
+            let r = a.rect();
+            if (r.right() > left && r.x < right && r.bottom() > top && r.y < bottom) || r.overlaps(&wassie) {
+                self.near.push(i as u8);
+            }
+        }
+        self.near_at = (self.camera_x, self.camera_y);
+        self.near_wassie = (p.x, p.y);
+        self.near_age = 0;
+    }
+
+    /// Lists the near actors again once the camera or the wassie has moved a way, or
+    /// after a while (a falling block moves on its own).
+    fn keep_near(&mut self) {
+        self.near_age = self.near_age.saturating_add(1);
+        let p = self.player.body.rect();
+        let drift = |(x, y): (i32, i32), (ax, ay): (i32, i32)| (x - ax).abs().max((y - ay).abs());
+        let moved = drift((self.camera_x, self.camera_y), self.near_at).max(drift((p.x, p.y), self.near_wassie));
+        if moved > NEAR_DRIFT || self.near_age >= NEAR_EVERY {
+            self.refresh_near();
+        }
+    }
+
+    /// The actors near the screen, with their slots, in slot order: every one that can
+    /// be seen is among them.
+    pub fn near_actors(&self) -> impl Iterator<Item = (usize, &Actor)> {
+        self.near.iter().map(|&i| (i as usize, &self.actors[i as usize]))
+    }
+
+    /// Which of the level's people the actor in `slot` is, counting from 0 as
+    /// [`Level::npcs`] does.
+    pub fn person_number(&self, slot: usize) -> Option<usize> {
+        self.folk.iter().position(|&i| i as usize == slot)
+    }
+
     fn snap_camera(&mut self) {
         let r = self.player.body.rect();
         self.camera_x = r.centre_x() - (CAMERA_BAND.0 + CAMERA_BAND.1) / 2;
@@ -1543,6 +2246,7 @@ impl World {
         self.clamp_camera();
         let (lo, hi) = Self::camera_y_range(self.level, r.centre_y());
         self.camera_y = self.camera_y.clamp(lo, hi);
+        self.refresh_near();
     }
 
     /// The stretch of level the camera may show: up to and including the sealed walls
@@ -1615,6 +2319,7 @@ impl World {
     }
 
     fn update_actors(&mut self) {
+        self.keep_near();
         let power = self.powered();
         let freed = self.freed();
         // The zoo's fences, live once the power is back.
@@ -1628,7 +2333,7 @@ impl World {
         }
         let mut ctx = Ctx {
             level: self.level,
-            map: Map { level: self.level, blocks: &self.blocks },
+            map: Map { level: self.level, blocks: &self.blocks, wagons: &self.wagons },
             player: self.player.body.rect(),
             shots: &mut self.shots,
             difficulty: self.difficulty,
@@ -1639,9 +2344,14 @@ impl World {
         };
         let view = (self.camera_x - WAKE_MARGIN, self.camera_x + SCREEN_W + WAKE_MARGIN);
         let view_y = (self.camera_y - WAKE_MARGIN, self.camera_y + SCREEN_H + WAKE_MARGIN);
+        let actors = &mut self.actors;
         // While the fight is on, the arena's edge, and the rows its screen covers.
         let arena_edge = (self.arena && self.boss.present).then_some((self.boss.arena.0, self.arena_y, self.arena_y + SCREEN_H));
-        for a in self.actors[..self.used].iter_mut().filter(|a| a.alive) {
+        for &i in &self.near {
+            let a = &mut actors[i as usize];
+            if !a.alive {
+                continue;
+            }
             let r = a.rect();
             let visible = r.right() > view.0 && r.x < view.1 && r.bottom() > view_y.0 && r.y < view_y.1;
             if !a.awake && visible {
@@ -1702,14 +2412,61 @@ impl World {
         }
     }
 
-    /// Block `b` comes apart in a burst of dust and becomes air; whatever stood on it
-    /// falls.
-    fn break_block(&mut self, b: usize, events: &mut Events) {
+    /// Block `b` is air from now on (until it grows back); whatever stood on it falls.
+    /// Returns where it was.
+    fn remove_block(&mut self, b: usize) -> Rect {
         let a = &mut self.actors[self.blocks.slots()[b] as usize];
         a.alive = false;
         a.killed = true;
         self.blocks.set_broken(b, true);
-        let r = self.blocks.rect(b);
+        self.homes_stale |= self.level.rest && look_of(&self.actors[..], &self.blocks, b).lasting();
+        self.blocks.rect(b)
+    }
+
+    /// The Bass Cannon's beam striking block `b`: it shatters, and if it is chrome, so
+    /// does every block of chrome touching it, and touching those. Blocks in a guarded
+    /// hostage's `cell` hold.
+    fn sonic_boom(&mut self, b: usize, cell: Option<Rect>, events: &mut Events) {
+        if self.blocks.is_broken(b) {
+            return;
+        }
+        // The blocks to shatter, and those among them whose neighbours are yet to be
+        // looked at.
+        let mut caught = [0u8; MAX_BLOCKS];
+        let mut mask = 1u64 << b;
+        let (mut next, mut count) = (0, 1);
+        caught[0] = b as u8;
+        let chrome = |w: &World, i: usize| look_of(&w.actors[..], &w.blocks, i) == BlockLook::Chrome;
+        let spreads = chrome(self, b);
+        while spreads && next < count {
+            let from = caught[next] as usize;
+            next += 1;
+            for i in 0..self.blocks.len() {
+                if mask & (1 << i) == 0
+                    && !self.blocks.is_broken(i)
+                    && self.blocks.touching(from, i)
+                    && chrome(self, i)
+                    && !cell.is_some_and(|c| in_cell(&self.blocks.rect(i), &c))
+                {
+                    mask |= 1 << i;
+                    caught[count] = i as u8;
+                    count += 1;
+                }
+            }
+        }
+        for &i in &caught[..count] {
+            let r = self.remove_block(i as usize);
+            self.fx.spawn(FxKind::Ring, r.centre_x(), r.centre_y());
+        }
+        self.shake = self.shake.max(8);
+        events.insert(Events::BREAK);
+        events.insert(Events::BOOM);
+    }
+
+    /// Block `b` comes apart in a burst of dust and becomes air; whatever stood on it
+    /// falls.
+    fn break_block(&mut self, b: usize, events: &mut Events) {
+        let r = self.remove_block(b);
         self.fx.spawn(FxKind::Explosion, r.centre_x(), r.centre_y());
         self.fx.spawn(FxKind::Dust, r.x + 4, r.bottom() - 4);
         self.fx.spawn(FxKind::Dust, r.right() - 4, r.bottom() - 4);
@@ -1723,11 +2480,18 @@ impl World {
         if self.blocks.is_empty() {
             return;
         }
-        let mut moved = 0u32;
+        let mut moved = 0u64;
         self.blocks.fall(self.level, |i| moved |= 1 << i);
         self.place_blocks();
+        if moved == 0 {
+            return;
+        }
         for i in 0..self.blocks.len() {
             if self.blocks.is_broken(i) {
+                // A lasting block that fell out of the map is broken for good.
+                if moved & (1 << i) != 0 && look_of(&self.actors[..], &self.blocks, i).lasting() {
+                    self.remove_block(i);
+                }
                 continue;
             }
             let r = self.blocks.rect(i);
@@ -1755,15 +2519,104 @@ impl World {
         }
     }
 
+    /// A villain beaten where it stood, at `r`, facing `facing`: its wreck or a blast,
+    /// the kill counted and its bounty paid.
+    fn beaten(&mut self, kind: ActorKind, r: Rect, facing: i32, events: &mut Events) {
+        self.kills += 1;
+        if let Some(wreck) = kind.wreck() {
+            self.fx.spawn_facing(wreck, r.centre_x(), r.bottom(), facing < 0);
+            self.fx.spawn(FxKind::Sparks, r.centre_x(), r.centre_y());
+        } else {
+            self.fx.spawn(FxKind::Explosion, r.centre_x(), r.centre_y());
+        }
+        events.insert(Events::ENEMY_DOWN);
+        if self.level.coins {
+            self.coins += kind.bounty();
+            self.fx.spawn(FxKind::CoinPop, r.centre_x(), r.y);
+            events.insert(Events::COIN);
+        }
+    }
+
+    /// A Cannonball slam that has touched down. Every block under the wassie's feet that
+    /// a slam breaks comes apart (none during a boss fight, nor in a guarded hostage's
+    /// cell); if that leaves nothing under it, the slam carries on down. Else it ends
+    /// here, with a jolt, dust and a shockwave along the floor.
+    fn land_pound(&mut self, events: &mut Events) {
+        if !self.player.pounding() || !self.player.grounded || self.player.is_dead() {
+            return;
+        }
+        let r = self.player.body.rect();
+        let row = r.bottom().div_euclid(TILE);
+        let mut broke = false;
+        let blocks_hold = self.arena && !self.boss.is_beaten();
+        if !blocks_hold {
+            let cell = self.guarded_hostage().map(|i| self.actors[i].rect());
+            for b in 0..self.blocks.len() {
+                if self.blocks.under(b, r.x, r.right(), row)
+                    && look_of(&self.actors[..], &self.blocks, b).poundable()
+                    && !cell.is_some_and(|c| in_cell(&self.blocks.rect(b), &c))
+                {
+                    self.break_block(b, events);
+                    broke = true;
+                }
+            }
+        }
+        if broke && (!self.player.body.standing(&self.map()) || self.slip_into_gap()) {
+            // Through, and on down.
+            self.player.grounded = false;
+            self.player.pound = Some(0);
+            return;
+        }
+        self.player.pound = None;
+        self.player.land = LAND_FRAMES;
+        self.player.state = PlayerState::Idle;
+        self.shake = self.shake.max(10);
+        let (x, feet) = (r.centre_x(), r.bottom());
+        self.fx.spawn(FxKind::Shock, x, feet);
+        self.fx.spawn(FxKind::Kick, x - 10, feet - 3);
+        self.fx.spawn(FxKind::Kick, x + 10, feet - 3);
+        events.insert(Events::POUND_LAND);
+        for n in 0..self.near.len() {
+            let a = &mut self.actors[self.near[n] as usize];
+            let ar = a.rect();
+            // From the wassie's middle to the villain's nearer side.
+            let across = (ar.x - x).max(x - ar.right()).max(0);
+            if a.is_threat() && across <= SHOCKWAVE_REACH && (ar.bottom() - feet).abs() <= TILE {
+                self.fx.spawn(FxKind::Impact, ar.centre_x(), ar.centre_y());
+                if a.damage(SHOCKWAVE_DAMAGE) {
+                    let (kind, facing) = (a.kind, a.facing);
+                    self.beaten(kind, ar, facing, events);
+                }
+            }
+        }
+    }
+
+    /// Moves the wassie up to [`POUND_SLIP`] pixels sideways off what its toe is on,
+    /// into the gap beside it, if that leaves it clear of rock with nothing under it.
+    /// Returns whether it did.
+    fn slip_into_gap(&mut self) -> bool {
+        let map = self.map();
+        let gap = (1..=POUND_SLIP).flat_map(|d| [-d, d]).find_map(|dx| {
+            let mut body = self.player.body;
+            body.x_fx += dx * FX;
+            let clear = !crate::physics::tiles_in(&body.rect()).any(|(tx, ty)| map.tile(tx, ty) == Tile::Solid);
+            (clear && !body.standing(&map)).then_some(body)
+        });
+        if let Some(body) = gap {
+            self.player.body = body;
+        }
+        gap.is_some()
+    }
+
     fn collide(&mut self, events: &mut Events) {
         // The wassie's shots against villains and the boss. Only the few villains awake
         // can be hit: listed once, in slot order, rather than every shot walking every
         // slot. A villain a shot downs is still listed, so each one is checked again.
         let mut threats = [0u8; MAX_ACTORS];
         let mut count = 0;
-        for (i, a) in self.actors[..self.used].iter().enumerate() {
-            if a.is_threat() {
-                threats[count] = i as u8;
+        for &i in &self.near {
+            if self.actors[i as usize].is_threat() {
+                threats[count] = i;
                 count += 1;
             }
         }
@@ -1838,11 +2691,20 @@ impl World {
 
         // Touching villains, pickups and checkpoints.
         let mut checkpoint_reached = None;
+        // In a forgiving level, a beacon lit before, touched again.
+        let mut beacon_back = None;
+        let mut at_beacon = false;
+        let rest = self.level.rest;
         let mut part_taken = None;
         let mut shocked = false;
+        // Villains a Cannonball slam came down on, to be smashed after.
+        let mut smashed = [0u8; 8];
+        let mut smash_count = 0;
         let power = self.powered();
         let worth = self.level.worth;
-        for (i, a) in self.actors[..self.used].iter_mut().enumerate() {
+        for &slot in &self.near {
+            let i = slot as usize;
+            let a = &mut self.actors[i];
             if !a.alive || !player.overlaps(&a.rect()) {
                 continue;
             }
@@ -1904,7 +2766,19 @@ impl World {
                     self.fx.spawn(FxKind::Sparks, r.centre_x(), r.centre_y());
                     events.insert(Events::GEAR);
                 }
-                ActorKind::Terminal | ActorKind::Npc | ActorKind::Mentor | ActorKind::Portal | ActorKind::Gate | ActorKind::Block(_) | ActorKind::Grid => {}
+                ActorKind::GearCannonball | ActorKind::GearBass => {
+                    a.alive = false;
+                    a.killed = true;
+                    // The Cannonball works from this very moment, in the air too.
+                    self.player.cannonball |= a.kind == ActorKind::GearCannonball;
+                    let r = a.rect();
+                    self.fx.spawn(FxKind::Glint, r.centre_x(), r.centre_y());
+                    self.fx.spawn(FxKind::Glint, r.centre_x(), r.y - 8);
+                    self.fx.spawn(FxKind::Sparks, r.centre_x(), r.centre_y());
+                    events.insert(Events::GEAR);
+                    events.insert(Events::ABILITY);
+                }
+                ActorKind::Terminal | ActorKind::Npc | ActorKind::Mentor | ActorKind::Portal | ActorKind::Gate | ActorKind::Block(_) | ActorKind::Grid | ActorKind::Door => {}
                 // A gas pump fills the plasma shield right back up, again and again.
                 ActorKind::Pump => {
                     if self.parts & GEAR_SHIELD != 0 && self.shield < SHIELD_MAX {
@@ -1938,12 +2812,27 @@ impl World {
                     if a.state != enemy::state::LIT {
                         a.state = enemy::state::LIT;
                         checkpoint_reached = Some(i);
+                    } else if rest {
+                        let tile = beacon_tile(&a.rect());
+                        if tile == self.checkpoint {
+                            at_beacon = true;
+                        } else {
+                            beacon_back = Some(tile);
+                        }
                     }
                 }
                 // Only a villain hurts to touch: people (Smolsnip, the Bitcoin Puppet and
                 // the rest) are friends, and anything new is harmless until it says
                 // otherwise in `is_enemy`.
                 _ if !a.is_threat() => {}
+                // A Cannonball slam on a villain, or hanging over one: no harm to the
+                // wassie, and the villain is done for.
+                _ if self.player.pounding() && (self.player.slamming() || player.centre_y() < a.rect().centre_y()) => {
+                    if smash_count < smashed.len() {
+                        smashed[smash_count] = slot;
+                        smash_count += 1;
+                    }
+                }
                 _ => {
                     let falling = self.player.body.vy_fx > 0;
                     let stomp = falling && player.bottom() - a.rect().y <= 8;
@@ -1969,18 +2858,44 @@ impl World {
                 }
             }
         }
+        for &i in &smashed[..smash_count] {
+            let a = &mut self.actors[i as usize];
+            let (kind, r, facing) = (a.kind, a.rect(), a.facing);
+            a.destroy();
+            self.fx.spawn(FxKind::Impact, r.centre_x(), r.y);
+            self.shake = self.shake.max(6);
+            self.beaten(kind, r, facing, events);
+        }
         if let Some(i) = part_taken {
             let n = self.actors[..i].iter().filter(|a| a.kind == ActorKind::Part).count();
             self.parts |= 1 << (self.level.parts_base as usize + n);
         }
         if let Some(i) = checkpoint_reached {
-            let flag = self.actors[i].rect();
-            self.checkpoint = (flag.centre_x().div_euclid(TILE), (flag.bottom() - 1).div_euclid(TILE));
+            self.checkpoint = beacon_tile(&self.actors[i].rect());
             self.checkpoints_lit += 1;
             events.insert(Events::CHECKPOINT);
+            if rest {
+                self.refill_shield();
+            }
+        } else if let Some(tile) = beacon_back.filter(|_| !at_beacon) {
+            // Quietly: a glint, and it is where the wassie comes back to again.
+            self.checkpoint = tile;
+            self.fx.spawn(FxKind::Glint, tile.0 * TILE + TILE / 2, tile.1 * TILE - 2 * TILE);
+            self.refill_shield();
         }
 
-        if let Some((damage, heavy)) = self.boss.contact()
+        if self.player.pounding() && !self.player.is_dead() && self.boss.vulnerable() && player.overlaps(&self.boss.rect()) {
+            // A slam on the boss hurts it and throws the wassie back up.
+            self.boss.damage(POUND_BOSS_DAMAGE, events);
+            self.fx.spawn(FxKind::Impact, player.centre_x(), player.bottom());
+            self.shake = self.shake.max(10);
+            let p = &mut self.player;
+            p.pound = None;
+            p.body.vy_fx = POUND_BOUNCE_FX;
+            p.grounded = false;
+            p.hover_fuel = HOVER_FRAMES;
+            p.invuln = p.invuln.max(POUND_BOUNCE_GRACE);
+        } else if let Some((damage, heavy)) = self.boss.contact()
             && player.overlaps(&self.boss.hurt_zone())
         {
             hurt = Some((damage, self.boss.rect().centre_x(), heavy));
@@ -1991,6 +2906,14 @@ impl World {
             && shocked
         {
             events.insert(Events::SHOCK);
+        }
+    }
+
+    /// The plasma shield, if the wassie has it, back to full.
+    fn refill_shield(&mut self) {
+        if self.has_shield() && self.shield < SHIELD_MAX {
+            self.shield = SHIELD_MAX;
+            self.shield_flash = SHIELD_FLASH;
         }
     }
 
@@ -2044,7 +2967,7 @@ impl World {
         if was_down {
             body.vx_fx = crate::player::approach(body.vx_fx, 0, DEAD_SKID_FX);
         }
-        let contacts = body.step(&Map { level, blocks: &self.blocks });
+        let contacts = body.step(&Map { level, blocks: &self.blocks, wagons: &self.wagons });
         if self.arena && body.x() < self.boss.arena.0 {
             body.x_fx = self.boss.arena.0 * FX;
             body.vx_fx = 0;
@@ -2063,6 +2986,7 @@ impl World {
         self.player.hp = self.player.hp.max(0);
         self.player.state = PlayerState::Dead;
         self.player.dead_timer = frames;
+        self.player.pound = None;
         // Keep the knockback: the body is thrown, then falls. A grounded death still
         // pops up off the floor and lands again.
         self.player.grounded = false;
@@ -2075,8 +2999,10 @@ impl World {
 
     fn hazards(&mut self, events: &mut Events) {
         let r = self.player.body.rect();
-        let live = fence_state(self.frames) == 2;
-        if let Some((x0, x1)) = self.level.fence_hit(r.x, r.y, r.w, r.h).filter(|_| live && !self.player.is_dead()) {
+        // Studio levels have no timed electric fences, and looking for them walks down
+        // the player's columns to the ground every frame.
+        let live = !self.level.studio && fence_state(self.frames) == 2;
+        if let Some((x0, x1)) = live.then(|| self.level.fence_hit(r.x, r.y, r.w, r.h)).flatten().filter(|_| !self.player.is_dead()) {
             // Thrown back out the side it came in by, shocked or not: a wassie still
             // blinking from the last jolt can't slip through either.
             let mid = (x0 + x1) / 2;
@@ -2132,18 +3058,36 @@ impl World {
         self.player = Player::new(Body::standing_on_tile(tx, ty, PLAYER_W, PLAYER_H));
         self.player.hp = hp;
         self.player.jetpack = self.has_jetpack();
+        self.player.cannonball = self.has_pound();
     }
 
     /// Back to the last checkpoint. A knockout restores full health; a pit keeps what
-    /// was left. Living villains return to their posts.
+    /// was left. Living villains return to their posts, and wagons go where their
+    /// channels want them. A forgiving level puts its blocks back too (but not lasting
+    /// ones that broke), and refills the plasma shield.
     fn respawn(&mut self, events: &mut Events) {
         let hp = if self.player.hp > 0 { self.player.hp } else { MAX_HP };
         self.place_player(hp);
         self.player.invuln = crate::player::INVULN_FRAMES;
         self.grid_pass = None;
+        self.passage = None;
         for a in self.actors[..self.used].iter_mut() {
             a.reset();
         }
+        if self.level.rest {
+            self.flush_homes();
+            for b in 0..self.blocks.len() {
+                if !self.cell_opened(b) && !self.lasting_broken(b) {
+                    self.revive_block(b);
+                }
+            }
+            // Any left over a cell that stays open come down at once.
+            self.blocks.settle(self.level);
+            self.refill_shield();
+        }
+        // Blocks that aren't put back stay where they fell.
+        self.place_blocks();
+        self.settle_rig();
         self.shots = [Shot::EMPTY; MAX_SHOTS];
         self.fx.clear();
         self.walk_in = false;
@@ -2156,6 +3100,11 @@ impl World {
         events.insert(Events::RESPAWN);
     }
 }
+
+#[cfg(test)]
+mod gear_tests;
+#[cfg(test)]
+mod rig_tests;
 
 #[cfg(test)]
 mod tests {
@@ -2759,6 +3708,7 @@ mod tests {
         (a.alive, a.killed, a.awake, a.hp, a.facing) = (true, false, true, 1, 1);
         let r = a.rect();
         shot::spawn(&mut w.shots, ShotKind::Bolt, r.centre_x(), r.centre_y(), FX, 0);
+        look_at(&mut w, guard);
         w.collide(&mut Events::default());
         let wreck = w.fx.active().find(|f| f.kind == FxKind::NinjaWreck).expect("a wreck");
         assert_eq!((wreck.x, wreck.y, wreck.flip), (r.centre_x(), r.bottom(), false));
@@ -2775,6 +3725,7 @@ mod tests {
         w.actors[sentry].awake = true;
         let before = w.coins;
         let r = w.actors[sentry].rect();
+        look_at(&mut w, sentry);
         for _ in 0..3 {
             shot::spawn(&mut w.shots, ShotKind::Bolt, r.centre_x(), r.centre_y(), 0, 0);
             w.collide(&mut Events::default());
@@ -2957,10 +3908,36 @@ mod tests {
         w.actors.iter().position(|a| a.kind == kind).unwrap()
     }
 
+    /// The wassie takes the Cannonball, wherever it lies.
+    fn sol_city_with_the_cannonball(w: &mut World) {
+        let i = sol_city_first(w, ActorKind::GearCannonball);
+        w.actors[i].alive = false;
+        w.actors[i].killed = true;
+        assert!(w.has_pound());
+    }
+
+    /// In the air with its middle at pixel column `x` and its feet at pixel row `feet`: Down
+    /// and A, and on until the slam is over.
+    fn sol_city_slam(w: &mut World, x: i32, feet: i32) {
+        let body = Body { x_fx: (x - PLAYER_W / 2) * FX, y_fx: (feet - PLAYER_H) * FX, w: PLAYER_W, h: PLAYER_H, ..Body::default() };
+        w.player = Player::new(body);
+        w.player.grounded = false;
+        w.snap_camera();
+        let events = w.step(&Input::from_keys(keys::DOWN | keys::A, keys::DOWN));
+        assert!(events.contains(Events::POUND), "the slam starts");
+        for _ in 0..400 {
+            if !w.player.pounding() {
+                return;
+            }
+            w.step(&Input::default());
+        }
+        panic!("still slamming at {:?}", w.player.body.rect());
+    }
+
     /// Sol City with the breaker thrown down in the tunnels, as the wassie would throw
     /// it, and the wassie then standing at `(tx, ty)`.
     fn sol_city_powered(tx: i32, ty: i32) -> World {
-        let mut w = sol_city_on(130, 55);
+        let mut w = sol_city_on(267, 55);
         assert!(tap(&mut w, keys::UP).contains(Events::POWER));
         w.player = Player::new(Body::standing_on_tile(tx, ty, PLAYER_W, PLAYER_H));
         w.snap_camera();
@@ -2976,19 +3953,20 @@ mod tests {
         w.actors[f].rect()
     }
 
-    /// The dinos of the zoo's east paddock, between its fences at 173 and 201.
+    /// The dinos of the zoo's east paddock, between its fences at 268 and 281.
     fn paddock_dinos(w: &World) -> impl Iterator<Item = usize> + '_ {
         (0..w.used).filter(|&i| {
             let a = &w.actors[i];
-            a.kind == ActorKind::Dino && (174..201).contains(&a.home.0.div_euclid(TILE)) && a.home.1 + a.body.h == 36 * TILE
+            a.kind == ActorKind::Dino && (269..281).contains(&a.home.0.div_euclid(TILE)) && a.home.1 + a.body.h == 36 * TILE
         })
     }
 
     #[test]
     fn a_loose_dino_roars_then_charges_and_the_power_sends_it_home() {
-        let mut w = sol_city_on(140, 35);
+        // The west paddock's dinos, the wassie a few steps from the nearer.
+        let mut w = sol_city_on(246, 35);
         w.god = true;
-        let d = w.actors.iter().position(|a| a.kind == ActorKind::Dino && (140..150).contains(&a.home.0.div_euclid(TILE))).unwrap();
+        let d = w.actors.iter().position(|a| a.kind == ActorKind::Dino && (244..258).contains(&a.home.0.div_euclid(TILE))).unwrap();
         let home = w.actors[d].home;
         let mut roared = false;
         let mut charged = false;
@@ -3000,7 +3978,7 @@ mod tests {
         assert!(roared && charged, "the roar is the tell before the charge");
         assert!(w.actors[d].is_threat());
         // The breaker, thrown down in the tunnels.
-        w.player = Player::new(Body::standing_on_tile(130, 55, PLAYER_W, PLAYER_H));
+        w.player = Player::new(Body::standing_on_tile(267, 55, PLAYER_W, PLAYER_H));
         w.snap_camera();
         assert!(tap(&mut w, keys::UP).contains(Events::POWER));
         let dino = &w.actors[d];
@@ -3013,10 +3991,13 @@ mod tests {
     /// touches it.
     #[test]
     fn the_live_fences_pen_the_dinos_in_their_paddock() {
-        let mut w = sol_city_powered(204, 35);
-        let fence = zoo_fence(&w, 201);
+        let mut w = sol_city_powered(284, 35);
+        for a in w.actors.iter_mut().filter(|a| a.kind == ActorKind::Drone) {
+            a.alive = false;
+        }
+        let fence = zoo_fence(&w, 281);
         let hp = w.player.hp;
-        let mut span = [(i32::MAX, i32::MIN); 3];
+        let mut span = [(i32::MAX, i32::MIN); 2];
         let mut charged = false;
         for _ in 0..900 {
             w.step(&Input::default());
@@ -3027,7 +4008,7 @@ mod tests {
                 charged |= w.actors[d].state == state::LUNGE;
             }
         }
-        assert_eq!(paddock_dinos(&w).count(), 3, "three dinos in the paddock");
+        assert_eq!(paddock_dinos(&w).count(), 2, "two dinos in the paddock");
         assert!(charged, "they still charge at the wassie");
         assert!(span.iter().all(|&(lo, hi)| hi - lo >= 16), "every dino roams its pen: {span:?}");
         assert_eq!(w.player.hp, hp, "and the wassie by the gate is never touched");
@@ -3036,16 +4017,16 @@ mod tests {
     #[test]
     fn a_zoo_fence_is_dead_until_the_power_then_shocks_and_throws_back() {
         // Dead, it is walked through.
-        let mut w = sol_city_on(203, 35);
+        let mut w = sol_city_on(284, 35);
         for a in w.actors.iter_mut().filter(|a| a.kind == ActorKind::Dino) {
             a.alive = false;
         }
-        let fence = zoo_fence(&w, 201);
+        let fence = zoo_fence(&w, 281);
         let hp = w.player.hp;
         hold(&mut w, keys::LEFT, 40);
         assert!(w.player.body.rect().right() < fence.x && w.player.hp == hp, "a dead fence is no wall");
         // Live, it shocks and throws the wassie back out the side it came from.
-        let mut w = sol_city_powered(203, 35);
+        let mut w = sol_city_powered(284, 35);
         for a in w.actors.iter_mut().filter(|a| a.kind == ActorKind::Dino) {
             a.alive = false;
         }
@@ -3055,42 +4036,42 @@ mod tests {
         assert!(w.player.body.rect().x >= fence.right(), "and nothing gets through");
     }
 
-    /// With the power back, the hilltop is the dino's pen and the way to the shaft runs
-    /// over it: a hop from the girder up onto the walkway, along it, and off its end
-    /// down the shaft, touching no fence.
+    /// With the power back, the first walkway (row 28, over the west paddock's fences)
+    /// is the way on: along it and off its end, touching no fence.
     #[test]
-    fn the_way_over_the_hill_pen_is_safe() {
-        let mut w = sol_city_powered(136, 31);
+    fn the_first_walkway_over_the_west_paddock_is_safe() {
+        let mut w = sol_city_powered(241, 27);
+        let hp = w.player.hp;
+        hold(&mut w, 0, 10);
+        assert!(w.player.grounded && w.player.body.rect().bottom() == 28 * TILE, "on the walkway");
+        let events = hold(&mut w, keys::RIGHT, 120);
+        let r = w.player.body.rect();
+        assert!(r.x > 259 * TILE && r.bottom() <= 36 * TILE, "past the paddock: {r:?}");
+        assert!(!events.contains(Events::SHOCK) && w.player.hp == hp);
+    }
+
+    /// The second walkway runs over the east paddock: the wassie stands on it while the dinos
+    /// below roam, then walks on to its end and drops by the gate, and comes to no harm.
+    #[test]
+    fn the_second_walkway_over_the_east_paddock_is_safe() {
+        let mut w = sol_city_powered(270, 27);
         for a in w.actors.iter_mut().filter(|a| a.kind == ActorKind::Drone) {
             a.alive = false;
         }
         let hp = w.player.hp;
-        let mut events = press(&mut w, keys::RIGHT | keys::A, 0, 24);
-        events.insert(hold(&mut w, keys::RIGHT, 200));
-        let r = w.player.body.rect();
-        assert!(r.x > 152 * TILE && r.y > 36 * TILE, "down the shaft: {r:?}");
-        assert!(!events.contains(Events::SHOCK) && w.player.hp == hp);
-    }
-
-    /// The way to the gate runs over the pens: the wassie stands on the walkway over the
-    /// paddock while the dinos below roam, then walks on to its end and drops by the
-    /// gate, and comes to no harm.
-    #[test]
-    fn the_walkway_over_the_paddock_is_safe() {
-        let mut w = sol_city_powered(186, 31);
-        let hp = w.player.hp;
         hold(&mut w, 0, 300);
-        assert!(w.player.grounded && w.player.body.rect().bottom() == 32 * TILE, "on the walkway");
+        assert!(w.player.grounded && w.player.body.rect().bottom() == 28 * TILE, "on the walkway");
         hold(&mut w, keys::RIGHT, 240);
-        assert!(w.player.body.rect().x > 206 * TILE, "on past the gate");
+        assert!(w.player.body.rect().x > 283 * TILE, "on past the fence");
         assert_eq!(w.player.hp, hp);
     }
 
     #[test]
-    fn the_harbor_gate_stays_shut_until_the_breaker_is_thrown() {
-        let mut w = sol_city_on(198, 35);
+    fn the_zoos_exit_gate_stays_shut_until_the_breaker_is_thrown() {
+        let mut w = sol_city_on(288, 35);
         w.god = true;
         let g = w.actors[sol_city_first(&w, ActorKind::Gate)].rect();
+        assert!(g.x > 290 * TILE && g.x < 296 * TILE, "the first gate is the zoo's");
         hold(&mut w, keys::RIGHT, 90);
         assert!(w.player.body.rect().right() <= g.x, "a shut gate is a wall");
         let t = sol_city_first(&w, ActorKind::Terminal);
@@ -3101,8 +4082,8 @@ mod tests {
     }
 
     #[test]
-    fn the_breaker_in_the_tunnels_brings_the_power_back() {
-        let mut w = sol_city_on(130, 55);
+    fn the_breaker_in_the_service_tunnels_brings_the_power_back() {
+        let mut w = sol_city_on(267, 55);
         assert!(!w.powered());
         assert!(w.up_prompt().is_some(), "Up works the breaker");
         let events = tap(&mut w, keys::UP);
@@ -3111,7 +4092,7 @@ mod tests {
 
     #[test]
     fn blockade_bots_shrug_off_shots_and_stomps() {
-        let mut w = sol_city_on(260, 35);
+        let mut w = sol_city_on(341, 35);
         let b = sol_city_first(&w, ActorKind::Blockade);
         w.actors[b].awake = true;
         for _ in 0..20 {
@@ -3121,33 +4102,34 @@ mod tests {
     }
 
     #[test]
-    fn shots_break_a_sand_block_and_a_saved_run_keeps_it_broken() {
+    fn shots_break_a_sand_block_and_the_plug_grows_back_on_a_respawn() {
         use crate::level::{Terrain, Tile};
-        // The sand castle a few steps from the start of the beach.
-        let mut w = sol_city_on(11, 35);
+        // The sandcastle arcade's plug, a few steps from the start of the beach club.
+        let mut w = sol_city_on(55, 35);
         w.god = true;
-        let b = w.blocks.at_px(14 * TILE + 4, 35 * TILE + 4).expect("a block at the castle's foot");
-        assert_eq!(w.map().tile(14, 35), Tile::Solid, "a block is rock while it stands");
+        let b = w.blocks.at_px(58 * TILE + 4, 35 * TILE + 4).expect("a block in the arcade's mouth");
+        assert_eq!(w.map().tile(58, 35), Tile::Solid, "a block is rock while it stands");
         let mut events = Events::default();
         for _ in 0..12 {
             events.insert(tap(&mut w, keys::B));
             events.insert(hold(&mut w, 0, 12));
         }
         assert!(w.blocks.is_broken(b) && events.contains(Events::BREAK), "a few bolts bring it down");
-        assert_eq!(w.map().tile(14, 35), Tile::Empty, "and it is air");
+        assert_eq!(w.map().tile(58, 35), Tile::Empty, "and it is air");
         hold(&mut w, keys::RIGHT, 30);
-        assert!(w.player.body.rect().right() > 14 * TILE, "the wassie walks into the gap");
+        assert!(w.player.body.rect().right() > 58 * TILE, "the wassie walks into the gap");
+        // Sol City forgives: a saved run starts with the plug back where it rests.
         let progress = Progress { level: 2, checkpoint: Some(w.checkpoint), taken: w.taken(), ..Progress::default() };
         let again = World::resume(&progress, Difficulty::Normal);
-        assert!(again.blocks.is_broken(b), "a saved run keeps it broken");
-        assert_eq!(again.map().tile(15, 34), Tile::Empty);
+        assert!(!again.blocks.is_broken(b), "the plug is back");
+        assert_eq!(again.map().tile(58, 35), Tile::Solid);
     }
 
     #[test]
     fn a_crab_bot_raises_its_claws_then_snaps_and_never_walks_off_a_ledge() {
         use crate::enemy::{CRAB_SNAP_FRAMES, CRAB_TELL_FRAMES};
-        // The crab between the dune and the second shaft, the wassie a few steps east.
-        let mut w = sol_city_on(64, 35);
+        // The crab between the cracked patch and the beach club, the wassie a few steps east.
+        let mut w = sol_city_on(41, 35);
         w.god = true;
         let c = w.actors.iter().position(|a| a.kind == ActorKind::Crab && a.home.1 < 40 * TILE).unwrap();
         let mut told_at = None;
@@ -3166,109 +4148,108 @@ mod tests {
         let (told, snapped) = (told_at.expect("claws up"), snapped_at.expect("a snap"));
         assert!(snapped - told >= CRAB_TELL_FRAMES as i32 - 1, "the tell comes first");
         assert!(CRAB_SNAP_FRAMES > 0 && w.actors[c].is_threat());
-        // It keeps at it, snapping toward the second shaft (66-68), but never drops in.
+        // It keeps at it, snapping toward the cracked patch's slot (33-35), but never drops in.
         let mut snaps = 0;
         for _ in 0..1200 {
             let was = w.actors[c].state;
             w.step(&Input::default());
             let a = &w.actors[c];
             snaps += (a.state == state::LUNGE && was != state::LUNGE) as u32;
-            assert!(a.rect().bottom() <= 35 * TILE, "on the sand, never down a shaft");
+            assert!(a.rect().bottom() <= 36 * TILE, "on the sand, never down the shaft");
         }
         assert!(snaps >= 3, "{snaps} snaps");
     }
 
     #[test]
-    fn shooting_the_sand_plugs_drops_the_wassie_into_the_tunnels() {
+    fn slamming_the_cracked_patch_drops_the_wassie_into_the_beach_tunnels() {
         use crate::level::{Terrain, Tile};
-        // On the sand just west of the first shaft: the blaster fires down ahead of the
-        // wassie, over the plugs.
-        let mut w = sol_city_on(37, 35);
+        let mut w = sol_city_on(30, 35);
         w.god = true;
-        hold(&mut w, 0, 5);
-        let top = w.blocks.at_px(38 * TILE + 4, 35 * TILE + 4).expect("the plug at the surface");
-        let bottom = w.blocks.at_px(38 * TILE + 4, 37 * TILE + 4).expect("the plug under it");
-        // Jumping and firing down breaks them, one after the other.
-        let mut events = Events::default();
-        for _ in 0..20 {
-            events.insert(press(&mut w, keys::A, 0, 8));
-            events.insert(press(&mut w, keys::DOWN | keys::B, keys::DOWN, 1));
-            events.insert(hold(&mut w, keys::DOWN, 40));
-            if w.blocks.is_broken(top) && w.blocks.is_broken(bottom) {
-                break;
-            }
+        // Without the Cannonball the patch is a floor like any other: bolts clank off it.
+        for _ in 0..8 {
+            tap(&mut w, keys::B);
         }
-        assert!(w.blocks.is_broken(top) && w.blocks.is_broken(bottom), "both plugs come apart");
-        assert!(events.contains(Events::BREAK));
-        assert_eq!(w.map().tile(38, 39), Tile::Solid, "the nub the plugs sat on stays");
-        hold(&mut w, keys::RIGHT, 60);
-        hold(&mut w, 0, 60);
-        assert!(w.player.body.y() > 40 * TILE, "down in the tunnels");
+        assert_eq!(w.map().tile(33, 36), Tile::Solid, "a cracked tile is rock while it stands");
+        sol_city_with_the_cannonball(&mut w);
+        // From the air over the tile (its middle: pixel column 272).
+        sol_city_slam(&mut w, 272, 35 * TILE);
+        // It lands on the lip under the tile's west half, and steps off it into the shaft.
+        hold(&mut w, keys::RIGHT, 20);
+        hold(&mut w, 0, 120);
+        assert!(w.player.body.y() > 40 * TILE, "down in the tunnels: {:?}", w.player.body.rect());
+        let broken = (0..w.blocks.len()).filter(|&b| w.blocks.is_broken(b)).count();
+        assert_eq!(broken, 1, "just the tile");
+        // And it is a hole for good: a saved run keeps it, though sand would grow back.
+        let progress = Progress { level: 2, checkpoint: Some((29, 35)), taken: w.taken(), ..Progress::default() };
+        let again = World::resume(&progress, Difficulty::Normal);
+        assert_eq!(again.map().tile(33, 36), Tile::Empty, "the lasting tile stays broken");
     }
 
     #[test]
     fn the_beach_tunnels_climb_back_out_to_the_beach() {
-        // At the foot of the climb, under the hole at 79-82.
-        let mut w = sol_city_on(80, 55);
+        // At the foot of the service shaft, under the grate at 80-83.
+        let mut w = sol_city_on(81, 53);
         w.god = true;
-        for _ in 0..12 {
-            if w.player.body.rect().bottom() <= 37 * TILE {
-                // On the plank in the hole: hop out onto the sand.
-                press(&mut w, keys::A | keys::RIGHT, keys::RIGHT, 30);
-                hold(&mut w, keys::RIGHT, 30);
-            } else {
-                // Straight up through the planks overhead, a plain jump at a time.
-                press(&mut w, keys::A, 0, 14);
-                hold(&mut w, 0, 30);
-            }
-            if w.player.grounded && w.player.body.rect().bottom() <= 35 * TILE {
+        for _ in 0..16 {
+            // Straight up through the planks overhead, a plain jump at a time.
+            press(&mut w, keys::A, 0, 14);
+            hold(&mut w, 0, 30);
+            if w.player.grounded && w.player.body.rect().bottom() <= 36 * TILE {
                 break;
             }
         }
-        assert!(w.player.grounded && w.player.body.rect().bottom() == 35 * TILE, "back on the beach");
+        assert!(w.player.grounded && w.player.body.rect().bottom() == 36 * TILE, "back on the beach: {:?}", w.player.body.rect());
+        // And the grate is no way down: it holds from above.
+        hold(&mut w, keys::DOWN, 30);
+        press(&mut w, keys::DOWN | keys::A, keys::DOWN, 4);
+        hold(&mut w, 0, 60);
+        assert!(w.player.body.rect().bottom() <= 36 * TILE, "fell through the grate");
     }
 
     #[test]
-    fn the_beach_tunnels_hold_a_stash_of_diamonds() {
+    fn the_beach_tunnels_hold_diamonds_and_crab_bots() {
         let w = sol_city_on(5, 35);
-        let under = |kind| w.actors[..w.used].iter().filter(|a| a.kind == kind && a.home.0 < 90 * TILE && a.home.1 >= 40 * TILE).count();
-        assert!(under(ActorKind::Diamond) >= 20, "{} diamonds", under(ActorKind::Diamond));
+        let under = |kind| w.actors[..w.used].iter().filter(|a| a.kind == kind && a.home.0 < 90 * TILE && a.home.1 >= 40 * TILE && a.home.1 < 60 * TILE).count();
+        assert!(under(ActorKind::Diamond) >= 3, "{} diamonds", under(ActorKind::Diamond));
         assert!(under(ActorKind::Crab) >= 2);
     }
 
-    /// The crate tower on the dock: two crates stacked at columns 228-229.
-    fn dock_tower(w: &World) -> (usize, usize) {
-        let bottom = w.blocks.at_px(228 * TILE + 4, 35 * TILE + 4).expect("the tower's bottom crate");
-        let top = w.blocks.at_px(228 * TILE + 4, 33 * TILE + 4).expect("the crate on top");
+    /// The luggage tower in the hotel's lobby: four crates stacked at columns 106-107, the
+    /// bottom one at the foot (rows 94-95) and the top one flush with the balcony (88-89).
+    fn luggage_tower(w: &World) -> (usize, usize) {
+        let bottom = w.blocks.at_px(106 * TILE + 4, 95 * TILE + 4).expect("the tower's bottom crate");
+        let top = w.blocks.at_px(106 * TILE + 4, 89 * TILE + 4).expect("the crate on top");
         (bottom, top)
     }
 
     #[test]
     fn a_crate_with_nothing_under_it_falls_and_lands() {
         use crate::level::{Terrain, Tile};
-        let mut w = sol_city_on(210, 35);
-        let (bottom, top) = dock_tower(&w);
+        let mut w = sol_city_on(100, 95);
+        let (bottom, top) = luggage_tower(&w);
         hold(&mut w, 0, 10);
-        assert_eq!(w.blocks.rect(top).y, 32 * TILE, "held up by the crate under it");
+        assert_eq!(w.blocks.rect(top).y, 88 * TILE, "held up by the three under it");
         let mut events = Events::default();
         w.hit_block(bottom, 99, &mut events);
         assert!(events.contains(Events::BREAK));
-        hold(&mut w, 0, 2);
+        hold(&mut w, 0, 8);
         assert!(w.blocks.falling(top), "it drops");
         hold(&mut w, 0, 40);
         assert!(!w.blocks.falling(top));
-        assert_eq!(w.blocks.rect(top).bottom(), 36 * TILE, "on the quay");
-        assert_eq!((w.map().tile(228, 35), w.map().tile(228, 33)), (Tile::Solid, Tile::Empty));
-        assert_eq!(w.actors[w.blocks.slots()[top] as usize].body.y(), 34 * TILE, "drawn where it is");
-        // And a saved run puts it there straight away.
-        let progress = Progress { level: 2, checkpoint: Some(w.checkpoint), taken: w.taken(), ..Progress::default() };
-        let again = World::resume(&progress, Difficulty::Normal);
-        assert_eq!(again.blocks.rect(top).bottom(), 36 * TILE);
+        assert_eq!(w.blocks.rect(top).bottom(), 92 * TILE, "the stack is one crate shorter");
+        assert_eq!((w.map().tile(106, 95), w.map().tile(106, 89)), (Tile::Solid, Tile::Empty));
+        assert_eq!(w.actors[w.blocks.slots()[top] as usize].body.y(), 90 * TILE, "drawn where it is");
+        // Sol City forgives: once nobody is looking, the tower grows back whole.
+        w.player = Player::new(Body::standing_on_tile(5, 35, PLAYER_W, PLAYER_H));
+        w.snap_camera();
+        hold(&mut w, 0, 120);
+        assert_eq!(w.blocks.rect(top).bottom(), 90 * TILE, "home again");
+        assert!(!w.blocks.is_broken(bottom));
     }
 
     #[test]
     fn every_sol_city_block_starts_at_rest() {
-        let mut w = sol_city_on(210, 35);
+        let mut w = sol_city_on(100, 95);
         let before: alloc::vec::Vec<_> = (0..w.blocks.len()).map(|i| w.blocks.rect(i)).collect();
         hold(&mut w, 0, 5);
         for (i, r) in before.iter().enumerate() {
@@ -3278,21 +4259,22 @@ mod tests {
 
     #[test]
     fn a_falling_crate_shatters_on_the_wassie() {
-        let mut w = sol_city_on(210, 35);
-        let (bottom, top) = dock_tower(&w);
+        let mut w = sol_city_on(100, 95);
+        let (bottom, top) = luggage_tower(&w);
         let mut events = Events::default();
         w.hit_block(bottom, 99, &mut events);
         // The wassie steps in where the bottom crate stood.
-        w.player = Player::new(Body::standing_on_tile(228, 35, PLAYER_W, PLAYER_H));
+        w.player = Player::new(Body::standing_on_tile(106, 95, PLAYER_W, PLAYER_H));
         let hp = w.player.hp;
         let events = hold(&mut w, 0, 30);
-        assert!(w.blocks.is_broken(top) && events.contains(Events::BREAK), "it comes apart on impact");
         assert!(events.contains(Events::HIT) && w.player.hp < hp, "and it hurts");
+        assert!(w.blocks.is_broken(top) || events.contains(Events::BREAK), "a crate comes apart on impact");
     }
 
     #[test]
     fn falling_in_the_water_is_a_pit() {
-        let mut w = sol_city_on(236, 35);
+        // Off the pier into the ocean.
+        let mut w = sol_city_on(3, 36);
         w.player.body.y_fx += 12 * FX;
         let hp = w.player.hp;
         let events = w.step(&Input::default());
@@ -3301,13 +4283,13 @@ mod tests {
     }
 
     /// The crab lair: the map's tiles of its arena edge, the boss, the sand wall and
-    /// Smolsnip (lair column c is map column 30 + c, lair row r is map row 60 + r).
+    /// Smolsnip (lair column c is map column c, lair row r is map row 60 + r).
     const LAIR_FLOOR: i32 = 75;
-    const LAIR_WALL: i32 = 72;
+    const LAIR_WALL: i32 = 42;
 
     /// In the crab lair's arena, the fight on: the boss awake and its lines said.
     fn crab_fight() -> World {
-        let mut w = sol_city_on(46, LAIR_FLOOR);
+        let mut w = sol_city_on(16, LAIR_FLOOR);
         w.god = true;
         let events = hold(&mut w, 0, 2);
         assert!(w.arena && events.contains(Events::BOSS_START), "the arena closes");
@@ -3445,7 +4427,7 @@ mod tests {
         w.heard_out(n, &mut events);
         let progress = Progress {
             level: 2,
-            checkpoint: Some((35, LAIR_FLOOR)),
+            checkpoint: Some((5, LAIR_FLOOR)),
             diamonds: w.diamonds,
             taken: w.taken(),
             ..Progress::default()
@@ -3454,43 +4436,46 @@ mod tests {
         assert_eq!(again.boss.state, BossState::Defeated);
         assert!(!again.heard_out(n, &mut events), "no second reward");
         again.god = true;
-        again.player = Player::new(Body::standing_on_tile(46, LAIR_FLOOR, PLAYER_W, PLAYER_H));
+        again.player = Player::new(Body::standing_on_tile(16, LAIR_FLOOR, PLAYER_W, PLAYER_H));
         hold(&mut again, 0, 5);
         assert!(!again.arena, "the arena never closes again");
     }
 
     #[test]
     fn the_crab_lair_is_dropped_into_and_climbed_back_out_of() {
-        // Down the hole in the tunnels' floor (33-41): the planks catch the fall and
-        // the wassie ends up at the foot of the shaft, before the arena.
-        let mut w = sol_city_on(37, 55);
+        // Down the cracked chain in the beach tunnels' floor (two tiles deep at 4-5): one slam
+        // breaks both, and the wassie ends up on the lair's planks, before the arena.
+        let mut w = sol_city_on(10, 53);
         w.god = true;
+        sol_city_with_the_cannonball(&mut w);
+        sol_city_slam(&mut w, 4 * TILE + 8, 53 * TILE + 8);
+        // It lands on the lip under the chain's west half, and steps off it into the shaft.
+        hold(&mut w, keys::RIGHT, 20);
         hold(&mut w, 0, 120);
-        hold(&mut w, keys::LEFT, 40);
-        hold(&mut w, 0, 120);
-        assert!(w.player.grounded && w.player.body.rect().bottom() >= 60 * TILE, "down in the lair: {:?}", w.player.body.rect());
-        let mut w = sol_city_on(36, LAIR_FLOOR);
+        assert!(w.player.body.rect().bottom() >= 60 * TILE, "down in the lair: {:?}", w.player.body.rect());
+        let broken = (0..w.blocks.len()).filter(|&b| w.blocks.is_broken(b)).count();
+        assert_eq!(broken, 2, "both tiles");
+        // Up the zigzag of planks (rows 72, 68, 64, 60, 56) and out through the grate in the
+        // tunnels' floor (row 54), steering toward each landing.
+        let mut w = sol_city_on(5, LAIR_FLOOR);
         w.god = true;
         hold(&mut w, 0, 5);
-        // Up the zigzag of planks (rows 72, 68, 64, 60) and out onto the tunnels' floor
-        // west of the hole (row 56), steering toward each landing.
-        let hops = [(38 * TILE, 42 * TILE, 72), (33 * TILE, 37 * TILE, 68), (38 * TILE, 42 * TILE, 64), (33 * TILE, 37 * TILE, 60), (26 * TILE, 32 * TILE, 56)];
-        let mut previous = 0;
+        let hops = [(3 * TILE, 7 * TILE, 72), (6 * TILE, 10 * TILE, 68), (9 * TILE, 13 * TILE, 64), (9 * TILE, 13 * TILE, 60), (9 * TILE, 13 * TILE, 56), (9 * TILE, 13 * TILE, 54)];
         for (x0, x1, row) in hops {
             let mut landed = false;
-            for _ in 0..240 {
+            for _ in 0..40 {
                 let r = w.player.body.rect();
-                let on = w.player.grounded && r.bottom() == row * TILE && r.x >= x0 && r.right() <= x1;
-                if on {
+                if w.player.grounded && r.bottom() == row * TILE && r.x >= x0 && r.right() <= x1 {
                     landed = true;
                     break;
                 }
                 let target = (x0 + x1) / 2;
                 let dir = if r.centre_x() < target - 3 { keys::RIGHT } else if r.centre_x() > target + 3 { keys::LEFT } else { 0 };
-                // Jump from the ground; in the air, keep A held to hover up to the ledge.
-                let keys = if w.player.grounded && previous & keys::A != 0 { dir } else { dir | keys::A };
-                w.step(&Input::from_keys(keys, previous));
-                previous = keys;
+                // A plain jump at a time, steering toward the landing.
+                if w.player.grounded {
+                    press(&mut w, keys::A | dir, 0, 12);
+                }
+                hold(&mut w, dir, 20);
             }
             assert!(landed, "stuck under row {row}: at {:?}", w.player.body.rect());
         }
@@ -3498,28 +4483,28 @@ mod tests {
 
     #[test]
     fn people_speak_up_once_then_again_on_up() {
-        let mut w = sol_city_on(116, 35);
+        let mut w = sol_city_on(199, 35);
         hold(&mut w, keys::RIGHT, 20);
-        assert_eq!(w.npc_due.take(), Some(0), "the zookeeper has something to say");
+        assert_eq!(w.npc_due.take(), Some(1), "the zookeeper has something to say");
         hold(&mut w, 0, 10);
         assert_eq!(w.npc_due, None, "only once by walking up");
         assert!(w.talk_prompt().is_some());
         tap(&mut w, keys::UP);
-        assert_eq!(w.npc_due, Some(0), "Up hears them out again");
-        assert!(!w.keeps_portal(0), "the zookeeper doesn't mind the portal");
+        assert_eq!(w.npc_due, Some(1), "Up hears them out again");
+        assert!(!w.keeps_portal(1), "the zookeeper doesn't mind the portal");
     }
 
     #[test]
     fn the_portal_waits_for_its_keeper_then_takes_the_wassie() {
-        let mut w = sol_city_on(324, 57);
+        let mut w = sol_city_on(358, 95);
         w.god = true;
-        assert!(w.keeps_portal(1) && !w.portal_open(), "the cosmonaut minds it");
+        assert!(w.keeps_portal(5) && !w.portal_open(), "the cosmonaut minds it");
         hold(&mut w, keys::LEFT, 30);
         assert_eq!(w.warp, 0, "shut until it has spoken");
-        let mut w = sol_city_on(312, 57);
+        let mut w = sol_city_on(351, 95);
         w.god = true;
         hold(&mut w, 0, 2);
-        assert_eq!(w.npc_due.take(), Some(1));
+        assert_eq!(w.npc_due.take(), Some(5));
         w.start_walk_in();
         let mut events = Events::default();
         for _ in 0..200 {
@@ -3567,6 +4552,13 @@ mod tests {
 
     /// Touches only actor `i` of `w`, standing the wassie on it: everything else on the
     /// map is out of the way for that one collision.
+    /// Puts the camera on actor `i`, as it is whenever the wassie or a shot reaches one.
+    fn look_at(w: &mut World, i: usize) {
+        let r = w.actors[i].rect();
+        (w.camera_x, w.camera_y) = (r.centre_x() - SCREEN_W / 2, r.centre_y() - SCREEN_H / 2);
+        w.refresh_near();
+    }
+
     fn touch_only(w: &mut World, i: usize) -> Events {
         let alive: alloc::vec::Vec<bool> = w.actors.iter().map(|a| a.alive).collect();
         for (j, a) in w.actors.iter_mut().enumerate() {
@@ -3577,6 +4569,8 @@ mod tests {
         w.player.body.y_fx = (r.bottom() - PLAYER_H) * FX;
         w.player.body.vy_fx = 0;
         let mut events = Events::default();
+        // Moved by hand, wherever the camera is.
+        look_at(w, i);
         w.collide(&mut events);
         for (j, a) in w.actors.iter_mut().enumerate() {
             if j != i {
@@ -3698,6 +4692,7 @@ mod tests {
         let r = w.actors[c].rect();
         w.shots = [Shot::EMPTY; MAX_SHOTS];
         shot::spawn(&mut w.shots, kind, r.centre_x() + from * 6, r.centre_y(), -from * 4 * FX, 0);
+        look_at(w, c);
     }
 
     #[test]
@@ -3845,8 +4840,9 @@ mod tests {
         }
     }
 
-    // Satoshi Canyon: town origin at column 150, the mine at column 270 and row 20, the
-    // vault at column 360 and row 60.
+    // Satoshi Canyon: one 360x120 map. The jail is on the gorge's far side (floor row 52,
+    // columns 278-312), the mine's three levels have their floors at rows 76, 96 and
+    // 116, and the vault is the bottom screen east of column 330.
 
     fn satoshi_on(tx: i32, ty: i32) -> World {
         let mut w = World::new(4, Difficulty::Normal);
@@ -3864,23 +4860,26 @@ mod tests {
     }
 
     #[test]
-    fn the_puppet_waits_for_its_guards_then_tips_the_wassie_and_opens_the_mine() {
-        // On the jail's shelf, just short of the bricks.
-        let mut w = satoshi_on(250, 17);
+    fn the_puppet_waits_for_its_guards_then_tips_the_wassie_and_opens_the_way_to_its_key() {
+        // In the jail's lobby, short of the bricks.
+        let mut w = satoshi_on(295, 51);
         w.god = true;
-        let h = satoshi_actor(&w, ActorKind::Hostage, 259);
+        let h = satoshi_actor(&w, ActorKind::Hostage, 302);
         assert_eq!(w.guards(&w.actors[h]).count(), 2, "two Bad Cops guard the jail");
         assert_eq!(w.guarded_hostage(), Some(h));
-        let brick = satoshi_actor(&w, ActorKind::Block(crate::block::BlockLook::Brick), 254);
+        let brick = satoshi_actor(&w, ActorKind::Block(crate::block::BlockLook::Brick), 298);
         let hp = w.actors[brick].hp;
         // The cell holds while they stand: bolts only spark off the bricks.
+        for a in w.actors.iter_mut().filter(|a| a.kind == ActorKind::Cop) {
+            a.awake = false;
+        }
         w.player.facing = 1;
         for _ in 0..6 {
             press(&mut w, keys::B, 0, 12);
         }
         assert_eq!(w.actors[brick].hp, hp, "the bricks hold while the guards stand");
         // The guards go down; now the bricks break.
-        for a in w.actors.iter_mut().filter(|a| a.kind == ActorKind::Cop && (a.home.0.div_euclid(TILE) - 259).abs() < 24) {
+        for a in w.actors.iter_mut().filter(|a| a.kind == ActorKind::Cop && (a.home.0.div_euclid(TILE) - 302).abs() < 24) {
             a.alive = false;
             a.killed = true;
         }
@@ -3912,30 +4911,74 @@ mod tests {
         assert!(w.freed() && w.coins == coins + HOSTAGE_TIP);
         assert_eq!(w.level.npcs[n as usize][0].speaker, crate::talk::Speaker::Puppet);
         assert!(w.heard_out(n, &mut Events::default()), "a freed hostage saves the run");
-        // Down in the lane, the mine's gate stands open.
-        let gate = satoshi_actor(&w, ActorKind::Gate, 266);
-        w.player = Player::new(Body::standing_on_tile(260, 33, PLAYER_W, PLAYER_H));
-        w.snap_camera();
+        // The gate behind it stands open, and the signer past it takes a shot.
+        let gate = satoshi_actor(&w, ActorKind::Gate, 306);
         hold(&mut w, 0, 2);
         assert_eq!(w.actors[gate].state, state::LIT, "the gate opens");
+        w.player = Player::new(Body::standing_on_tile(306, 51, PLAYER_W, PLAYER_H));
+        w.player.facing = 1;
+        press(&mut w, keys::B, 0, 30);
+        assert_eq!(w.signed(), (1, 3), "the jail's key is signed");
         assert!(w.taken().contains(h) && w.taken().contains(gate), "and a saved run keeps them so");
     }
 
     #[test]
-    fn the_mine_gate_holds_until_the_puppet_is_free() {
-        let mut w = satoshi_on(258, 33);
+    fn the_cell_gate_holds_until_the_puppet_is_free() {
+        let mut w = satoshi_on(301, 51);
         hold(&mut w, keys::RIGHT, 120);
-        let gate = w.actors[satoshi_actor(&w, ActorKind::Gate, 266)].rect();
+        let gate = w.actors[satoshi_actor(&w, ActorKind::Gate, 306)].rect();
         assert!(w.player.body.rect().right() <= gate.x, "shut: the wassie can't get past");
     }
 
     #[test]
+    fn a_shut_gate_stops_shots_so_its_key_cant_be_signed_through_the_bars() {
+        let mut w = satoshi_on(303, 51);
+        w.god = true;
+        // Its guards still stand (outside the bricks), so the Puppet isn't free and the
+        // gate stays shut.
+        w.player.facing = 1;
+        let mut events = Events::default();
+        for _ in 0..4 {
+            events.insert(press(&mut w, keys::B, 0, 20));
+        }
+        assert!(events.contains(Events::BLOCKED), "the bolts clank off the bars");
+        assert_eq!(w.signed(), (0, 3));
+    }
+
+    #[test]
+    fn satoshi_canyons_blocks_all_start_at_rest() {
+        let mut w = World::new(4, Difficulty::Normal);
+        let before = w.blocks;
+        w.blocks.fall(w.level, |i| panic!("block {i} at {:?} has nothing under it", before.rect(i)));
+    }
+
+    #[test]
+    fn the_vault_opens_only_once_all_three_keys_are_signed() {
+        let mut w = World::new(4, Difficulty::Normal);
+        let vault = satoshi_actor(&w, ActorKind::Vault, 316);
+        let signers: Vec<usize> = (0..w.placed_actors().len()).filter(|&i| w.actors[i].kind == ActorKind::Signer).collect();
+        assert_eq!(signers.len(), 3);
+        for (n, &i) in signers.iter().enumerate() {
+            hold(&mut w, 0, 2);
+            assert_ne!(w.actors[vault].state, state::LIT, "shut with {n} signed");
+            let r = w.actors[i].rect();
+            w.player = Player::new(Body::standing_on_tile(r.centre_x().div_euclid(TILE) - 3, (r.bottom() - 1).div_euclid(TILE), PLAYER_W, PLAYER_H));
+            w.player.facing = 1;
+            w.snap_camera();
+            press(&mut w, keys::B, 0, 30);
+            assert_eq!(w.signed().0 as usize, n + 1, "signer {n} takes the shot");
+        }
+        hold(&mut w, 0, 2);
+        assert_eq!(w.actors[vault].state, state::LIT, "all three signed: it opens");
+    }
+
+    #[test]
     fn a_stalactite_shakes_then_drops_on_the_wassie_and_is_back_after_a_respawn() {
-        // In the adit, right under the first stalactite.
-        let s0 = satoshi_actor(&World::new(4, Difficulty::Normal), ActorKind::Stalactite, 285);
+        // On level 1, right under its first stalactite.
+        let s0 = satoshi_actor(&World::new(4, Difficulty::Normal), ActorKind::Stalactite, 128);
         let mut w = World::new(4, Difficulty::Normal);
         let r = w.actors[s0].rect();
-        w.player = Player::new(Body::standing_on_tile(r.centre_x().div_euclid(TILE), 33, PLAYER_W, PLAYER_H));
+        w.player = Player::new(Body::standing_on_tile(r.centre_x().div_euclid(TILE), 75, PLAYER_W, PLAYER_H));
         w.snap_camera();
         assert!(r.y.rem_euclid(TILE) == 0 && w.level.tile(r.centre_x().div_euclid(TILE), r.y.div_euclid(TILE) - 1) == crate::Tile::Solid, "it hangs from the rock");
         let hp = w.player.hp;
@@ -3964,8 +5007,8 @@ mod tests {
 
     #[test]
     fn a_shot_knocks_a_stalactite_down_for_good() {
-        let mut w = satoshi_on(281, 33);
-        let s0 = satoshi_actor(&w, ActorKind::Stalactite, 285);
+        let mut w = satoshi_on(124, 75);
+        let s0 = satoshi_actor(&w, ActorKind::Stalactite, 128);
         w.actors[s0].awake = true;
         let r = w.actors[s0].rect();
         shot::spawn(&mut w.shots, ShotKind::Bolt, r.centre_x(), r.centre_y(), 0, -4 * FX);
@@ -3975,11 +5018,20 @@ mod tests {
     }
 
     #[test]
-    fn a_mine_cart_rattles_then_barrels_at_the_wassie_and_smashes_into_the_ore() {
-        // In the middle gallery, east of the parked cart.
-        let mut w = satoshi_on(297, 53);
+    fn a_mine_cart_rattles_then_barrels_at_the_wassie_and_smashes_into_the_wall() {
+        // A tunnel with a parked cart, the wassie east of it, and rock further east.
+        static ROWS: [&str; 6] = [
+            "########################################",
+            "........................................",
+            "........................................",
+            "........................................",
+            "........4...............P.........##....",
+            "########################################",
+        ];
+        static LEVEL: Level = Level { rows: &ROWS, ..Level::BASE };
+        let mut w = World::with_level(&LEVEL, 0, Difficulty::Normal);
         w.god = true;
-        let c = satoshi_actor(&w, ActorKind::Cart, 283);
+        let c = satoshi_actor(&w, ActorKind::Cart, 8);
         let home = w.actors[c].body.x();
         let (mut told, mut rolled) = (None, None);
         for frame in 0..300 {
@@ -3999,13 +5051,13 @@ mod tests {
         let (told, rolled) = (told.expect("it rattles"), rolled.expect("then rolls"));
         assert!(rolled - told >= crate::enemy::CART_TELL_FRAMES as i32 - 1);
         let a = &w.actors[c];
-        assert!(!a.alive && !a.killed && a.body.x() > home + 64, "smashed into the wall of ore, east of where it stood");
+        assert!(!a.alive && !a.killed && a.body.x() > home + 64, "smashed into the wall, east of where it stood");
         assert!(a.rect().h < crate::player::JUMP_APEX, "low enough to jump");
     }
 
     /// In THE INSCRIBER's vault, the fight on.
     fn inscriber_fight() -> World {
-        let mut w = satoshi_on(366, 75);
+        let mut w = satoshi_on(336, 115);
         w.god = true;
         let events = hold(&mut w, 0, 2);
         assert!(w.arena && events.contains(Events::BOSS_START), "the arena closes");

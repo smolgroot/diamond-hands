@@ -11,9 +11,8 @@ fn cue(game: &Game) -> usize {
     match game.scene {
         Scene::LevelClear | Scene::Map => track::CLEAR,
         _ if game.world.player.is_dead() && game.world.player.hp <= 0 => track::DOWN,
-        // Sol City has no song of its own yet: it borrows the Badlands' theme, as the
-        // Trenches do.
-        _ => track::BADLANDS,
+        // Sol City's own song: "untitled reggae" by the gnome.
+        _ => track::THE_GNOME_UNTITLED_REGGAE,
     }
 }
 
@@ -24,7 +23,7 @@ pub struct Music {
 
 impl Music {
     pub fn new() -> Self {
-        Self { tracker: Tracker::new(&TRACKS[track::BADLANDS]), cue: track::BADLANDS }
+        Self { tracker: Tracker::new(&TRACKS[track::THE_GNOME_UNTITLED_REGGAE]), cue: track::THE_GNOME_UNTITLED_REGGAE }
     }
 
     /// Switches track if the game calls for another, then advances the song one frame.

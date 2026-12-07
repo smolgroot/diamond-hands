@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "name": "canyon-vault",
+  "image": "generated/sprites/canyon-vault.png",
+  "frame": {
+    "width": 32,
+    "height": 64
+  },
+  "anchor": {
+    "x": 16,
+    "y": 64
+  },
+  "animations": [
+    {
+      "name": "lamps0",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "lamps1",
+      "frames": [
+        {
+          "index": 1,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "lamps2",
+      "frames": [
+        {
+          "index": 2,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "opening",
+      "frames": [
+        {
+          "index": 3,
+          "duration": 30
+        },
+        {
+          "index": 4,
+          "duration": 30
+        }
+      ],
+      "loop": false
+    },
+    {
+      "name": "open",
+      "frames": [
+        {
+          "index": 5,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/canyon-life.png"
+}

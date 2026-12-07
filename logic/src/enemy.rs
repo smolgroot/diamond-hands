@@ -7,13 +7,14 @@ use crate::{
     level::{Level, Terrain},
     physics::{Body, Rect},
     player::GRAVITY_FX,
+    rig,
     shot::{self, MAX_SHOTS, Shot, ShotKind},
     world::Difficulty,
 };
 
 /// At most 256, for the [`ActorSet`] masks a piercing beam keeps of the actors it has
 /// hit and a save keeps of those taken. Every `World` holds this many, on the heap.
-pub const MAX_ACTORS: usize = 192;
+pub const MAX_ACTORS: usize = 240;
 const _: () = assert!(MAX_ACTORS <= ActorSet::CAPACITY);
 
 /// One bit per actor slot: what a run has taken, or the actors a piercing beam has hit.
@@ -70,7 +71,8 @@ pub enum ActorKind {
     Portal,
     /// A gate that stays shut until the power is back.
     Gate,
-    /// A blockade bot at the Wormhole terminal's door: armoured, it can't be beaten.
+    /// A blockade bot at the Wormhole terminal's door: armoured, only a Cannonball slam
+    /// breaks it. While one stands in a doorway, that door is jammed.
     Blockade,
     /// Someone locked up by a boss: speaks only once its jailer is beaten, then hands
     /// over a reward (Smolsnip, in the Big Crab Bot's lair).
@@ -113,6 +115,29 @@ pub enum ActorKind {
     /// shield back up to full, as often as the wassie likes. Its `timer` runs down
     /// from [`PUMP_FILL_FRAMES`] after it filled the shield.
     Pump,
+    /// A lever in Satoshi Canyon: a shot flips every lever of its [`Actor::channel`].
+    /// Lit while the channel is on (see [`crate::rig`] for it and the four below).
+    Lever,
+    /// A rideable mine cart, lift or tram bucket: its body is its deck, moved by
+    /// `World` along its line ([`crate::rig::Wagons`]).
+    Wagon,
+    /// A key console: the first shot signs it, for good. Lit once signed.
+    Signer,
+    /// The Inscriber's vault door: lit (open) once every signer in the level has signed.
+    Vault,
+    /// An iron gate: lit (open) exactly while its channel is on.
+    IronGate,
+    /// A doorway of Sol City, one of a pair: Up in front of it takes the wassie through
+    /// to the other. Its [`Actor::channel`] is the pair's link, 1 to 15 (0 unwired), and
+    /// its look is the level's [`Level::door_at`]. Not a wall: see
+    /// [`ActorKind::is_door`] for those.
+    Door,
+    /// The Cannonball: gear that lets the wassie slam straight down (Down and A in the
+    /// air), breaking floors. Owned while this pickup is taken.
+    GearCannonball,
+    /// The Bass Cannon: gear that turns the charged beam into one that shatters chrome.
+    /// Owned while this pickup is taken.
+    GearBass,
 }
 
 impl ActorKind {
@@ -148,6 +173,15 @@ impl ActorKind {
             b'6' => ActorKind::Fence,
             b'7' => ActorKind::Grid,
             b'8' => ActorKind::Pump,
+            b'!' => ActorKind::Lever,
+            b'_' => ActorKind::Wagon,
+            b'?' => ActorKind::Signer,
+            b']' => ActorKind::Vault,
+            b'[' => ActorKind::IronGate,
+            b'(' | b')' => ActorKind::Block(BlockLook::from_marker(c)?),
+            b'@' => ActorKind::Door,
+            b'<' => ActorKind::GearCannonball,
+            b'>' => ActorKind::GearBass,
             _ => return None,
         })
     }
@@ -186,6 +220,13 @@ impl ActorKind {
             ActorKind::Fence => (8, FENCE_H),
             ActorKind::Grid => (8, TILE),
             ActorKind::Pump => (16, 32),
+            ActorKind::Lever => (12, 16),
+            ActorKind::Wagon => (rig::DECK_W, rig::DECK_H),
+            ActorKind::Signer => (14, 28),
+            ActorKind::Vault => (16, 64),
+            ActorKind::IronGate => (16, 32),
+            ActorKind::Door => (16, 32),
+            ActorKind::GearCannonball | ActorKind::GearBass => (16, 16),
         }
     }
 
@@ -254,13 +295,32 @@ impl ActorKind {
         }
     }
 
-    /// Checkpoints stay lit, terminals on and gates open through a respawn, and a
-    /// saved run brings them back that way.
+    /// Checkpoints stay lit, terminals on, gates open, levers thrown and signers signed
+    /// through a respawn, and a saved run brings them back that way.
     pub fn keeps_state(self) -> bool {
         matches!(
             self,
-            ActorKind::Checkpoint | ActorKind::Terminal | ActorKind::Gate | ActorKind::Prisoner | ActorKind::Mentor | ActorKind::Hostage
+            ActorKind::Checkpoint
+                | ActorKind::Terminal
+                | ActorKind::Gate
+                | ActorKind::Prisoner
+                | ActorKind::Mentor
+                | ActorKind::Hostage
+                | ActorKind::Lever
+                | ActorKind::Signer
         )
+    }
+
+    /// Part of the machinery ([`crate::rig`]): `World` runs it every frame, wherever the
+    /// camera is, rather than [`Actor::update`] near it.
+    pub fn is_rigged(self) -> bool {
+        matches!(self, ActorKind::Lever | ActorKind::Wagon | ActorKind::Signer | ActorKind::Vault | ActorKind::IronGate)
+    }
+
+    /// A wall to the wassie until it is lit (open): see `World`'s gate rule. A
+    /// [`ActorKind::Door`] doorway is not one.
+    pub fn is_door(self) -> bool {
+        matches!(self, ActorKind::Gate | ActorKind::Vault | ActorKind::IronGate)
     }
 
     /// Someone to talk to: their lines are the level's [`Level::npcs`], in map order.
@@ -270,7 +330,17 @@ impl ActorKind {
 
     /// Picked up by touching it.
     pub fn is_pickup(self) -> bool {
-        matches!(self, ActorKind::Diamond | ActorKind::Heal | ActorKind::Coin | ActorKind::Part | ActorKind::Jetpack | ActorKind::Emerald)
+        matches!(
+            self,
+            ActorKind::Diamond
+                | ActorKind::Heal
+                | ActorKind::Coin
+                | ActorKind::Part
+                | ActorKind::Jetpack
+                | ActorKind::Emerald
+                | ActorKind::GearCannonball
+                | ActorKind::GearBass
+        )
     }
 
     /// Floats instead of falling.
@@ -385,6 +455,9 @@ pub struct Actor {
     pub flash: u8,
     /// Shots left in a burst.
     pub count: u8,
+    /// The channel of a lever, wagon or iron gate ([`crate::rig`]), or a doorway's
+    /// link; 0 for the rest.
+    pub channel: u8,
 }
 
 impl Actor {
@@ -408,10 +481,12 @@ impl Actor {
         timer: 0,
         flash: 0,
         count: 0,
+        channel: 0,
     };
 
     /// Places `kind` for a marker at tile `(tx, ty)` of `level`: as [`Actor::spawn`],
-    /// with a laser grid's curtain as tall as the map lets it stand there.
+    /// with a laser grid's curtain as tall as the map lets it stand there, and a doorway
+    /// where and as its wiring ([`Level::doors`]) has it.
     pub fn spawn_in(level: &Level, kind: ActorKind, tx: i32, ty: i32) -> Actor {
         let mut a = Actor::spawn(kind, tx, ty);
         if kind == ActorKind::Grid {
@@ -420,11 +495,19 @@ impl Actor {
             a.body.h = h;
             a.home = (a.body.x(), a.body.y());
         }
+        if kind == ActorKind::Door
+            && let Some(door) = level.door_at(tx, ty)
+        {
+            a.channel = door.link;
+            a.body.x_fx = (door.x - a.body.w / 2) * FX;
+            a.home = (a.body.x(), a.body.y());
+        }
         a
     }
 
     /// Places `kind` for a marker at tile `(tx, ty)`: walkers stand on the tile's
-    /// bottom edge, fliers and pickups are centred in it.
+    /// bottom edge, fliers and pickups are centred in it. A wagon's marker is the second
+    /// tile of its deck.
     pub fn spawn(kind: ActorKind, tx: i32, ty: i32) -> Actor {
         let (w, h) = kind.size();
         let body = if let ActorKind::Block(_) = kind {
@@ -432,6 +515,14 @@ impl Actor {
             Body {
                 x_fx: tx * TILE * FX,
                 y_fx: ((ty + 1) * TILE - h) * FX,
+                w,
+                h,
+                ..Body::default()
+            }
+        } else if kind == ActorKind::Wagon {
+            Body {
+                x_fx: (tx - 1) * TILE * FX,
+                y_fx: ty * TILE * FX,
                 w,
                 h,
                 ..Body::default()
@@ -499,6 +590,15 @@ impl Actor {
         }
     }
 
+    /// Destroyed outright, armour and all: what a Cannonball slam does to a villain it
+    /// lands on, the blockade bots too.
+    pub fn destroy(&mut self) {
+        self.hp = 0;
+        self.flash = 6;
+        self.alive = false;
+        self.killed = true;
+    }
+
     /// Takes damage; returns true when this hit finished it. A blockade bot's armour
     /// takes the hit and only flashes.
     pub fn damage(&mut self, amount: i32) -> bool {
@@ -542,6 +642,9 @@ pub struct Ctx<'a> {
 
 impl Actor {
     pub fn update(&mut self, ctx: &mut Ctx) {
+        if self.kind.is_rigged() {
+            return;
+        }
         self.flash = self.flash.saturating_sub(1);
         self.timer = self.timer.saturating_sub(1);
         match self.kind {
@@ -574,7 +677,15 @@ impl Actor {
             | ActorKind::Fence
             | ActorKind::Grid
             | ActorKind::Pump
-            | ActorKind::Block(_) => {}
+            | ActorKind::Block(_)
+            | ActorKind::Lever
+            | ActorKind::Wagon
+            | ActorKind::Signer
+            | ActorKind::Vault
+            | ActorKind::IronGate
+            | ActorKind::Door
+            | ActorKind::GearCannonball
+            | ActorKind::GearBass => {}
         }
     }
 

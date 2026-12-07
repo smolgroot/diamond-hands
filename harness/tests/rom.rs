@@ -243,7 +243,7 @@ fn the_pause_menu_shows_the_controls_bag_and_wallet() {
         let item = (2 + i) % ITEMS.len();
         assert_eq!(probe.menu >> 8 & 0xFF, item as u32, "the list wraps");
         runner.frames(6, 0);
-        assert_eq!(lit_names(&runner), [item], "only the selected name is lit");
+        assert_eq!(lit_names(&runner, item), [item], "only the selected name is lit");
         screenshot(&runner, &format!("menu-bag-{item}"));
         probe = press(&mut runner, keys::A);
         assert_eq!(menu(&probe), (pause_menu::BAG, item as u8, true));
@@ -368,14 +368,18 @@ fn the_map_starts_the_badlands_and_keeps_the_trenches_locked() {
 /// steel). The rows are where `game/src/art/menu.rs` puts them: from y = `LIST_Y`
 /// every `LIST_STEP`, names from `LIST_NAME_X` to `RIGHT` (the badges are on the line
 /// below).
-fn lit_names(runner: &Runner) -> Vec<usize> {
+fn lit_names(runner: &Runner, selected: usize) -> Vec<usize> {
+    // The bag shows five rows and scrolls to keep the selection in view.
+    const ROWS: usize = 5;
+    let first = (selected + 1).saturating_sub(ROWS).min(ITEMS.len().saturating_sub(ROWS));
     let fb = runner.framebuffer();
     let white = |x: usize, y: usize| fb[(y * 240 + x) * 4..][..3] == [255, 255, 255];
-    (0..ITEMS.len())
-        .filter(|i| {
-            let top = 24 + 16 * i;
+    (0..ROWS.min(ITEMS.len()))
+        .filter(|row| {
+            let top = 24 + 16 * row;
             (top..top + 8).any(|y| (128..232).any(|x| white(x, y)))
         })
+        .map(|row| first + row)
         .collect()
 }
 

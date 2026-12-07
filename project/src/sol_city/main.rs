@@ -68,6 +68,8 @@ fn main(mut gba: agb::Gba) -> ! {
         }
         music.play(&game, &mut mixer);
         mixer.frame();
+        // The mixer is fed again: the music comes back after a long fill muted it.
+        screen.unmute_music();
 
         screen.prepare(&game, &mut graphics);
         // For GBA-Studio's Play panel (dev builds).

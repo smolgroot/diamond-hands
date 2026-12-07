@@ -14,9 +14,19 @@
 //! (`BLOCKS`), on its bottom-left cell. An entity of a speaking type (`SPEAKERS`) with a
 //! `talk` property brings its lines: pages split by `|`, rows by a newline, and a page
 //! starting with `>` is the wassie's reply. Decor (`DECOR`: Ethereum City's pigeons,
-//! taxis, passers-by, rats, bats, flags and steam vents) is the ROM's alone: it stays out
-//! of the map, so the rules, the tests and the route bot never see it. Any other entity
-//! type stops the build.
+//! taxis, passers-by, rats, bats, flags and steam vents, Satoshi Canyon's wildlife,
+//! townsfolk and fittings, and Sol City's beach, street, club and zoo life) is the ROM's
+//! alone: it stays out of the map, so the rules, the tests and the route bot never see
+//! it. Any other entity type stops the build.
+//!
+//! A lever, wagon or iron gate (`RIGGED`) also brings how it is wired, as a `Rig` at its
+//! marker's cell (`RIGS`): the `channel` it is on and, for a wagon, where its line ends
+//! (`dx`, `dy`, in tiles) and its `look`. A property the entity doesn't set takes its
+//! type's default in `project.json`.
+//!
+//! A doorway (`door`) brings its `link` and `look` the same way, with the pixel column of
+//! its middle, as a `Door` at its marker's cell (`DOORS`). Each link a level uses must
+//! have exactly two doors.
 //!
 //! The pickups' worth comes from the studio's behaviours: a diamond, a coin, a heal and an
 //! emerald (charges back in the plasma shield) are
@@ -30,9 +40,26 @@ use serde_json::Value;
 
 /// Levels made in the studio: the name of the generated module, and its rooms.
 const LEVELS: &[(&str, &[&str])] = &[
-    ("sol_city", &["beach", "beach-tunnels", "crab-lair", "harbor", "jurassic-zoo", "service-tunnels", "marina", "wormhole-hq"]),
+    (
+        "sol_city",
+        &[
+            "beach",
+            "ocean-drive",
+            "jurassic-zoo",
+            "marina",
+            "beach-tunnels",
+            "storm-drain",
+            "service-tunnels",
+            "crab-lair",
+            "hotel",
+            "club",
+            "arcade",
+            "back-alley",
+            "wormhole-hq",
+        ],
+    ),
     ("eth_city", &["eth-office", "eth-avenue", "eth-plaza", "eth-subway", "eth-sewer", "eth-tower", "ape-roof"]),
-    ("satoshi_canyon", &["btc-canyon", "btc-town", "satoshi-mine", "inscriber-vault"]),
+    ("satoshi_canyon", &["btc-canyon", "btc-town", "btc-gorge", "satoshi-mine", "satoshi-deep", "inscriber-vault"]),
 ];
 
 /// Entity type to map marker.
@@ -77,6 +104,22 @@ const MARKERS: &[(&str, u8)] = &[
     ("doorman-wassie", b'c'),
     ("degen-wassie", b'c'),
     ("old-miner", b'c'),
+    ("lever", b'!'),
+    ("wagon", b'_'),
+    ("signer", b'?'),
+    ("vault-door", b']'),
+    ("iron-gate", b'['),
+    ("sheriff-wassie", b'c'),
+    ("barkeep-wassie", b'c'),
+    ("prospector-wassie", b'c'),
+    ("cowgirl-wassie", b'c'),
+    ("door", b'@'),
+    ("gear-cannonball", b'<'),
+    ("gear-bass", b'>'),
+    ("coconut", b'3'),
+    ("lifeguard-wassie", b'c'),
+    ("dj-wassie", b'c'),
+    ("surfer-wassie", b'c'),
 ];
 
 /// Breakable blocks: entity type to the marker of its bottom-left tile. A block is 16x16
@@ -90,11 +133,33 @@ const BLOCKS: &[(&str, u8)] = &[
     ("ore-block", b'2'),
     ("gpu-rig", b'9'),
     ("plasma-crate", b'0'),
+    ("cracked-block", b'('),
+    ("chrome-block", b')'),
 ];
 
 /// Entity types only the ROM draws, for life in the streets: no marker, nothing in the
 /// map. The ROM reads their props (`span`, `speed`, `look`, ...) from the rooms itself.
-const DECOR: &[&str] = &["pigeon", "taxi", "pedestrian", "rat", "bat", "eth-flag", "steam-vent"];
+const DECOR: &[&str] = &[
+    "pigeon", "taxi", "pedestrian", "rat", "bat", "eth-flag", "steam-vent",
+    // Satoshi Canyon.
+    "vulture", "tumbleweed", "roadrunner", "lizard", "prairie-dog", "chicken", "horse", "cowfolk", "windmill",
+    "campfire", "butterfly", "balloon", "glowfly", "mole", "btc-flag", "miner-worker", "drip",
+    // Sol City (and the butterfly above).
+    "seagull", "flamingo", "beach-ball", "sand-crab", "fish", "compy", "convertible", "tour-jeep", "jetski", "sol-folk",
+    "pterodactyl", "blimp", "dolphin", "park-gate", "pelican", "parrot", "sunbather", "volleyball", "dancer",
+    "disco-ball", "speaker-stack", "neon-sign", "sol-flag", "tiki-torch", "brazier", "bronto", "ice-cart", "water-glint",
+];
+
+/// Entity types wired by their properties: the channel's least number, and whether it
+/// moves (a wagon's `dx`, `dy` and `look`).
+const RIGGED: &[(&str, i64, bool)] = &[("lever", 1, false), ("wagon", 0, true), ("iron-gate", 1, false)];
+
+/// What a wagon may be drawn as: the `look` property, and `WagonLook`'s name for it.
+const LOOKS: &[(&str, &str)] = &[("cart", "Cart"), ("lift", "Lift"), ("bucket", "Bucket"), ("boat", "Boat")];
+
+/// What a doorway may be drawn as: the `look` property, and `DoorLook`'s name for it.
+const DOOR_LOOKS: &[(&str, &str)] =
+    &[("deco", "Deco"), ("club", "Club"), ("glass", "Glass"), ("metal", "Metal"), ("hatch", "Hatch"), ("pipe", "Pipe")];
 
 /// The pickups whose worth the game reads from their type's `collectible` behaviour.
 const PICKUPS: &[&str] = &["diamond", "coin", "heal", "emerald"];
@@ -110,6 +175,13 @@ const SPEAKERS: &[(&str, &str)] = &[
     ("doorman-wassie", "Doorman"),
     ("degen-wassie", "Degen"),
     ("old-miner", "Miner"),
+    ("sheriff-wassie", "Sheriff"),
+    ("barkeep-wassie", "Barkeep"),
+    ("prospector-wassie", "Prospector"),
+    ("cowgirl-wassie", "Cowgirl"),
+    ("lifeguard-wassie", "Lifeguard"),
+    ("dj-wassie", "Dj"),
+    ("surfer-wassie", "Surfer"),
 ];
 
 /// What an entity type is to `logic`.
@@ -165,6 +237,145 @@ fn mark(id: &str, entity: &Value, left: usize, top: usize, map: &mut [Vec<u8>]) 
     }
 }
 
+/// Property `name` of `entity`: its own value, else its type's default in `project`.
+fn prop(project: &Value, entity: &Value, name: &str) -> Option<Value> {
+    let own = entity["props"].get(name).filter(|v| !v.is_null());
+    let default = || {
+        project["entityTypes"].as_array()?.iter().find(|t| t["id"] == entity["type"])?["props"]
+            .as_array()?
+            .iter()
+            .find(|p| p["name"] == name)?
+            .get("default")
+    };
+    own.or_else(default).cloned()
+}
+
+/// A doorway in a level's map: the cell of its marker, the pixel column of its middle,
+/// the pair it belongs to, and `DoorLook`'s name for its look.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Door {
+    col: usize,
+    row: usize,
+    x: i64,
+    link: i64,
+    look: &'static str,
+}
+
+impl Door {
+    /// The Rust for it.
+    fn code(&self) -> String {
+        let Door { col, row, x, link, look } = self;
+        format!("crate::level::Door {{ col: {col}, row: {row}, x: {x}, link: {link}, look: crate::level::DoorLook::{look} }}")
+    }
+}
+
+/// The doorway `entity` (of room `id`, whose left edge is column `left` of the map) is,
+/// if it is a `door`, its marker at cell `(col, row)`.
+fn door(id: &str, project: &Value, entity: &Value, left: usize, col: usize, row: usize) -> Option<Door> {
+    if entity["type"] != "door" {
+        return None;
+    }
+    let (x, y) = (entity["x"].as_i64().unwrap(), entity["y"].as_i64().unwrap());
+    assert!(x % 4 == 0 && y % 8 == 0, "{id}: door at {x},{y}: its feet go on the 8 px grid, its middle on the grid or half a tile off it");
+    let link = prop(project, entity, "link")
+        .and_then(|v| v.as_i64())
+        .unwrap_or_else(|| panic!("{id}: door at cell {col},{row} has no whole-number `link`"));
+    assert!((1..=15).contains(&link), "{id}: door at cell {col},{row}: `link` is {link}, not in 1..=15");
+    let named = prop(project, entity, "look").unwrap_or_else(|| Value::from("deco"));
+    let look = DOOR_LOOKS
+        .iter()
+        .find(|l| named == l.0)
+        .unwrap_or_else(|| panic!("{id}: door at cell {col},{row}: `look` {named} is not one of deco, club, glass, metal, hatch and pipe"))
+        .1;
+    Some(Door { col, row, x: left as i64 * 8 + x, link, look })
+}
+
+/// Whether every link among `doors` pairs exactly two of them.
+fn check_pairs(doors: &[Door]) -> Result<(), String> {
+    for link in doors.iter().map(|d| d.link) {
+        let cells: Vec<(usize, usize)> = doors.iter().filter(|d| d.link == link).map(|d| (d.col, d.row)).collect();
+        if cells.len() != 2 {
+            return Err(format!("door link {link} has {} doors, at {cells:?}: a link pairs exactly two", cells.len()));
+        }
+    }
+    Ok(())
+}
+
+/// Run on every build: a doorway takes its own properties, else its type's defaults,
+/// stands where its entity does, and every link has exactly two.
+fn check_doors() {
+    let project = serde_json::json!({ "entityTypes": [{ "id": "door", "props": [
+        { "name": "link", "default": 4 }, { "name": "look", "default": "club" },
+    ] }] });
+    let entity = |kind: &str, props: Value| serde_json::json!({ "type": kind, "x": 48, "y": 80, "props": props });
+    let at = |props: Value| door("self-check", &project, &entity("door", props), 30, 36, 9);
+    let expect = |link: i64, look: &'static str| Door { col: 36, row: 9, x: 288, link, look };
+    assert_eq!(at(serde_json::json!({})), Some(expect(4, "Club")));
+    assert_eq!(at(serde_json::json!({ "link": 15, "look": "pipe" })), Some(expect(15, "Pipe")));
+    assert_eq!(door("self-check", &project, &entity("power-gate", serde_json::json!({})), 0, 6, 9), None);
+    assert_eq!(
+        expect(2, "Hatch").code(),
+        "crate::level::Door { col: 36, row: 9, x: 288, link: 2, look: crate::level::DoorLook::Hatch }"
+    );
+    let linked = |links: &[i64]| links.iter().map(|&l| expect(l, "Deco")).collect::<Vec<_>>();
+    assert!(check_pairs(&linked(&[])).is_ok() && check_pairs(&linked(&[1, 2, 1, 2])).is_ok());
+    for odd in [&[1][..], &[1, 2, 2], &[3, 3, 3], &[1, 1, 2]] {
+        assert!(check_pairs(&linked(odd)).is_err(), "{odd:?} passed");
+    }
+    assert!(MARKERS.iter().any(|m| m.0 == "door"));
+}
+
+/// The Rust for the `Rig` of `entity` (of room `id`), whose marker is at cell
+/// `(col, row)`, if its type is wired. `project` gives the types' defaults.
+fn rig(id: &str, project: &Value, entity: &Value, col: usize, row: usize) -> Option<String> {
+    let kind = entity["type"].as_str().unwrap();
+    let &(_, least, moves) = RIGGED.iter().find(|r| r.0 == kind)?;
+    // The entity's own value, else its type's default, else `fallback`.
+    let prop = |name: &str| prop(project, entity, name);
+    let int = |name: &str, fallback: i64, range: std::ops::RangeInclusive<i64>| -> i64 {
+        let value = prop(name).map_or(fallback, |v| v.as_i64().unwrap_or_else(|| panic!("{id}: {kind} at cell {col},{row}: `{name}` is not a whole number")));
+        assert!(range.contains(&value), "{id}: {kind} at cell {col},{row}: `{name}` is {value}, not in {range:?}");
+        value
+    };
+    let channel = int("channel", 1, least..=15);
+    let (mut dx, mut dy, mut look) = (0, 0, "Cart");
+    if moves {
+        dx = int("dx", 0, -300..=300);
+        dy = int("dy", 0, -150..=150);
+        let named = prop("look").unwrap_or_else(|| Value::from("cart"));
+        look = LOOKS
+            .iter()
+            .find(|l| named == l.0)
+            .unwrap_or_else(|| panic!("{id}: {kind} at cell {col},{row}: `look` {named} is not one of cart, lift, bucket and boat"))
+            .1;
+    }
+    Some(format!(
+        "crate::rig::Rig {{ col: {col}, row: {row}, channel: {channel}, dx: {dx}, dy: {dy}, look: crate::rig::WagonLook::{look} }}"
+    ))
+}
+
+/// Run on every build: an entity's wiring takes its own properties, else its type's
+/// defaults, and only the wired types have any.
+fn check_rigs() {
+    let project = serde_json::json!({ "entityTypes": [{ "id": "wagon", "props": [
+        { "name": "channel", "default": 3 }, { "name": "dx", "default": 0 }, { "name": "dy", "default": -4 }, { "name": "look", "default": "lift" },
+    ] }] });
+    let entity = |kind: &str, props: Value| serde_json::json!({ "type": kind, "props": props });
+    let wired = |kind: &str, props: Value| rig("self-check", &project, &entity(kind, props), 5, 7);
+    let expect = |channel: i64, dx: i64, dy: i64, look: &str| {
+        format!("crate::rig::Rig {{ col: 5, row: 7, channel: {channel}, dx: {dx}, dy: {dy}, look: crate::rig::WagonLook::{look} }}")
+    };
+    assert_eq!(wired("wagon", serde_json::json!({})), Some(expect(3, 0, -4, "Lift")));
+    assert_eq!(wired("wagon", serde_json::json!({ "channel": 0, "dx": -12, "look": "bucket" })), Some(expect(0, -12, -4, "Bucket")));
+    // A type the project doesn't describe falls back to channel 1.
+    assert_eq!(wired("lever", serde_json::json!({})), Some(expect(1, 0, 0, "Cart")));
+    assert_eq!(wired("iron-gate", serde_json::json!({ "channel": 15 })), Some(expect(15, 0, 0, "Cart")));
+    assert_eq!(wired("signer", serde_json::json!({})), None);
+    for &(kind, ..) in RIGGED {
+        assert!(MARKERS.iter().any(|m| m.0 == kind), "{kind} is wired and has no marker");
+    }
+}
+
 /// Run on every build: decor stays out of the map, while a marker and a block beside
 /// it go in, and no decor type is also a marker or a block.
 fn check_decor_is_skipped() {
@@ -212,6 +423,8 @@ fn worth_of(project: &Value, kind: &str) -> i64 {
 
 fn main() {
     check_decor_is_skipped();
+    check_rigs();
+    check_doors();
     let studio = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../project/studio");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let project = read(&studio.join("project.json"));
@@ -258,6 +471,9 @@ fn main() {
         let mut people: Vec<(usize, usize, Vec<String>)> = Vec::new();
         // Pickups placed with a worth of their own: (col, row, value).
         let mut valued: Vec<(usize, usize, i64)> = Vec::new();
+        // How the levers, wagons and iron gates are wired: (row, col, the `Rig`).
+        let mut rigs: Vec<(usize, usize, String)> = Vec::new();
+        let mut doors: Vec<Door> = Vec::new();
         // Zones as (left, top, right, bottom) in tiles, right and bottom exclusive, with
         // the tileset they are drawn in.
         let mut zones: Vec<(usize, usize, usize, usize, String)> = Vec::new();
@@ -308,6 +524,12 @@ fn main() {
             {
                 valued.push((col, row, own));
             }
+            if let Some(code) = rig(id, &project, entity, col, row) {
+                rigs.push((row, col, code));
+            }
+            if let Some(door) = door(id, &project, entity, left, col, row) {
+                doors.push(door);
+            }
             if let Some(&(_, speaker)) = SPEAKERS.iter().find(|s| s.0 == kind) {
                 let text = entity["props"]["talk"].as_str().unwrap_or("");
                 let mut lines = Vec::new();
@@ -349,6 +571,15 @@ fn main() {
         writeln!(code, "];").unwrap();
         code.push_str(&talks);
         writeln!(code, "static TALKS: [&[Line]; {}] = [{}];", talk_names.len(), talk_names.iter().map(|n| format!("&{n}")).collect::<Vec<_>>().join(", ")).unwrap();
+        rigs.sort();
+        let rigs: Vec<String> = rigs.into_iter().map(|r| r.2).collect();
+        writeln!(code, "static RIGS: [crate::rig::Rig; {}] = [{}];", rigs.len(), rigs.join(", ")).unwrap();
+        doors.sort_by_key(|d| (d.row, d.col));
+        if let Err(odd) = check_pairs(&doors) {
+            panic!("{module}: {odd}");
+        }
+        let doors: Vec<String> = doors.iter().map(Door::code).collect();
+        writeln!(code, "static DOORS: [crate::level::Door; {}] = [{}];", doors.len(), doors.join(", ")).unwrap();
         valued.sort();
         let valued: Vec<String> = valued.iter().map(|p| format!("({}, {}, {})", p.0, p.1, p.2)).collect();
         writeln!(

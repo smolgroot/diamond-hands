@@ -17,6 +17,8 @@ enum Cue {
     /// Level 1 (the Badlands): "Micro-Game Rush", converted from the author's MIDI.
     Rush,
     Level,
+    /// Level 3 (Sol City): "untitled reggae" by the gnome, a tracker module.
+    Reggae,
     Boss,
     /// From the boss going down through the level-clear screen.
     Clear,
@@ -44,6 +46,8 @@ impl Cue {
                     Cue::Boss
                 } else if world.level_index == 0 {
                     Cue::Rush
+                } else if world.level_index == 2 {
+                    Cue::Reggae
                 } else {
                     Cue::Level
                 }
@@ -57,6 +61,8 @@ impl Cue {
             Cue::Title => &TRACKS[track::TITLE],
             // Written by `game/music/src/micro_game_rush.py` from the MIDI stems.
             Cue::Rush => &TRACKS[track::MICRO_GAME_RUSH],
+            // The module the author added to the studio (`studio/audio.json`).
+            Cue::Reggae => &TRACKS[track::THE_GNOME_UNTITLED_REGGAE],
             // The other levels keep the Badlands theme for now.
             Cue::Level => &TRACKS[track::BADLANDS],
             Cue::Boss => &TRACKS[track::BOSS],

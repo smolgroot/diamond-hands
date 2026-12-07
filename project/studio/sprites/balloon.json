@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "balloon",
+  "image": "generated/sprites/balloon.png",
+  "frame": {
+    "width": 32,
+    "height": 32
+  },
+  "anchor": {
+    "x": 16,
+    "y": 16
+  },
+  "animations": [
+    {
+      "name": "drift",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 24
+        },
+        {
+          "index": 1,
+          "duration": 24
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/canyon-life.png"
+}

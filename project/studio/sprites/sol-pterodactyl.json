@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "name": "sol-pterodactyl",
+  "image": "generated/sprites/sol-pterodactyl.png",
+  "frame": {
+    "width": 32,
+    "height": 16
+  },
+  "anchor": {
+    "x": 16,
+    "y": 8
+  },
+  "animations": [
+    {
+      "name": "glide",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "flap",
+      "frames": [
+        {
+          "index": 1,
+          "duration": 7
+        },
+        {
+          "index": 0,
+          "duration": 7
+        },
+        {
+          "index": 2,
+          "duration": 7
+        },
+        {
+          "index": 0,
+          "duration": 7
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/sol-zoo.png"
+}

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "ore-block-sheen",
-  "image": "generated/sprites/ore-block-sheen.png",
+  "image": "generated/sprites/ore-block-day.png",
   "frame": {
     "width": 16,
     "height": 16
@@ -59,5 +59,6 @@
       ],
       "loop": true
     }
-  ]
+  ],
+  "palette": "generated/palettes/canyon-life.png"
 }

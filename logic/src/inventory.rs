@@ -19,6 +19,10 @@ pub enum Item {
     /// Parts for CL207's plasma shield, found in the Trenches.
     Cells,
     Scarf,
+    /// Sol City's Cannonball: Down and A in the air slams through cracked tiles.
+    Cannonball,
+    /// Sol City's Bass Cannon: a charged beam that shatters chrome.
+    Bass,
 }
 
 /// A gauge the bag can show under an item: the live value and its maximum.
@@ -63,7 +67,7 @@ pub const ABOUT_CHARS: usize = 23;
 pub const DETAIL_CHARS: usize = 17;
 pub const DETAIL_ROWS: usize = 5;
 
-pub static ITEMS: [ItemInfo; 5] = [
+pub static ITEMS: [ItemInfo; 7] = [
     ItemInfo {
         item: Item::Blaster,
         name: "BLASTER",
@@ -104,6 +108,22 @@ pub static ITEMS: [ItemInfo; 5] = [
         detail: &["NEVER SOLD.", "NEVER WILL BE.", "A DIAMOND HAND'S", "ONLY BANNER."],
         gauge: Gauge::None,
     },
+    ItemInfo {
+        item: Item::Cannonball,
+        name: "CANNONBALL",
+        kind: "GEAR",
+        about: ["DOWN+A IN MIDAIR SLAMS", "THROUGH CRACKED TILES."],
+        detail: &["A HEAVY MIDAIR", "SLAM. CRACKED", "TILES GIVE WAY", "UNDER IT. FOUND", "IN SOL CITY."],
+        gauge: Gauge::None,
+    },
+    ItemInfo {
+        item: Item::Bass,
+        name: "BASS CANNON",
+        kind: "GEAR",
+        about: ["HOLD B: A CHARGED BEAM", "THAT SHATTERS CHROME."],
+        detail: &["A CHARGED BEAM", "SHATTERS CHROME", "AND EVERY BLOCK", "TOUCHING IT.", "FOUND IN A CLUB."],
+        gauge: Gauge::None,
+    },
 ];
 
 impl Item {
@@ -115,6 +135,8 @@ impl Item {
             Item::Scarf => true,
             Item::Shield => (game.parts | game.world.parts) & crate::world::GEAR_SHIELD != 0,
             Item::Cells => cells(game.parts | game.world.parts) != 0,
+            Item::Cannonball => game.world.has_pound(),
+            Item::Bass => game.world.has_bass(),
             Item::Blaster => game.scene != Scene::Arrival || game.beat > Beat::Gift,
             // A level that hides the jetpack holds it back until it is found.
             Item::Jetpack => game.world.player.jetpack && (game.scene != Scene::Arrival || game.beat > Beat::Gift),
@@ -159,7 +181,7 @@ mod tests {
         game.scene = Scene::Play;
         // In a level that doesn't hide the jetpack.
         game.world = alloc::boxed::Box::new(crate::World::new(1, crate::Difficulty::Normal));
-        assert!(ITEMS.iter().filter(|i| !matches!(i.item, Item::Cells | Item::Shield)).all(|i| i.item.equipped(&game)));
+        assert!(ITEMS.iter().filter(|i| !matches!(i.item, Item::Cells | Item::Shield | Item::Cannonball | Item::Bass)).all(|i| i.item.equipped(&game)));
         assert!(!Item::Cells.equipped(&game), "no cells until one is found");
     }
 

@@ -1,4 +1,4 @@
-//! Paints the code-drawn backgrounds (skies, skylines, the dialogue box, the world map)
+//! Paints the code-drawn backgrounds (skies, skylines, the dialogue box)
 //! on the stand-in background and writes them as PNG files.
 
 use std::path::Path;
@@ -6,7 +6,7 @@ use std::path::Path;
 use agb::display::{Palette16, tiled::RegularBackground};
 
 use crate::{
-    art::{SPRITE_PALETTE, badlands, trenches, ui},
+    art::{badlands, trenches, ui},
     sheets::save_rgba,
 };
 
@@ -76,8 +76,5 @@ pub fn export(dir: &Path) -> String {
     let mut dialog = RegularBackground::new();
     ui::paint_dialog_box(&mut dialog);
     save(dir, "dialog-box", render(&dialog, &[(ui::DIALOG_SLOT, ui::DIALOG_PALETTE.clone())], false, None), &mut list);
-    let mut map = RegularBackground::new();
-    ui::paint_map(&mut map);
-    save(dir, "world-map", render(&map, &[(ui::UI_PALETTE, SPRITE_PALETTE.clone())], false, Some((30, 20))), &mut list);
     format!("[\n{}\n]", list.join(",\n"))
 }

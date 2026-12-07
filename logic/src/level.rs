@@ -53,11 +53,23 @@
 //! | `7`  | a laser grid's emitter (its feet on the tile below): BORED KONG's plasma curtain, always live, from there up to the rock above (at most 20 tiles); it throws the wassie back with a shock, but the plasma shield phases through it for [`GRID_COST`](crate::world::GRID_COST) charges a crossing |
 //! | `8`  | a gas pump (its feet on the tile below): tops the plasma shield back up to full, as often as the wassie likes |
 //! | `9`, `0` | the bottom-left tile of a 2x2 block again, for Ethereum City: an old GPU mining rig to shoot apart, and a plasma-glass crate that bolts clank off and that only the plasma shield's bubble shatters (pushed into from the side or bumped from below, for a charge; stood on, it holds) |
+//! | `!`  | a lever, hanging in its cell: a shot flips every lever of its channel ([`Level::rigs`]) |
+//! | `_`  | a wagon (mine cart, lift or tram bucket), a rideable platform: its deck spans this tile, the one to its left and two to its right, with its top along the top of the row; its channel and far end are in [`Level::rigs`] (see [`crate::rig`]) |
+//! | `?`  | a signer, a key console (its feet on the bottom of the tile): the first shot signs it for good |
+//! | `]`  | the vault door (feet likewise), a wall until every signer in the level has signed |
+//! | `[`  | an iron gate (feet likewise), a wall except while its channel is on |
+//! | `@`  | a doorway (feet likewise), one of a pair that shares a link in [`Level::doors`]: Up in front of it steps through to the other |
+//! | `<`  | the Cannonball, gear to slam straight down with (Down and A in the air): owned while taken |
+//! | `>`  | the Bass Cannon, gear that makes the charged beam shatter chrome: owned while taken |
+//! | `(`, `)` | the bottom-left tile of a 2x2 block again, for Sol City: a cracked tile that only a Cannonball slam breaks, and a block of chrome that only the Bass Cannon shatters; shots clank off both, and broken they stay broken |
+//!
+//! Sol City's coconuts are stalactites (`3`) and its lifeguard, DJ and surfer people to
+//! talk to (`c`).
 //!
 //! Studio levels (Sol City, Ethereum City, Satoshi Canyon) are painted in GBA-Studio; `build.rs`
 //! writes their rows in this legend.
 
-use crate::{TILE, enemy::ActorKind, talk::Line};
+use crate::{TILE, bot::Act, enemy::ActorKind, rig::Rig, talk::Line};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tile {
@@ -227,7 +239,7 @@ const fn is_scenery(c: u8) -> bool {
 }
 
 /// Most markers a map may hold.
-pub const MAX_MARKERS: usize = 256;
+pub const MAX_MARKERS: usize = 320;
 
 /// A map's markers in row-major order, found when the game is compiled rather than by
 /// reading the map as a level starts: on the GBA the map sits in cartridge ROM, and
@@ -333,6 +345,56 @@ pub struct Level {
     /// What its pickups are worth. A studio level takes them from the `collectible`
     /// behaviour of the pickups' entity types.
     pub worth: &'static Worth,
+    /// How each lever, wagon and iron gate on the map is wired, by its marker's cell. A
+    /// studio level takes them from the entities' properties.
+    pub rigs: &'static [Rig],
+    /// What the route bot does at waypoints, beyond going there: each the index of a
+    /// [`Level::route`] waypoint and an action, done in the order listed once that
+    /// waypoint is reached, before the bot goes on.
+    pub acts: &'static [(u8, Act)],
+    /// Forgiving rules, for a map explored back and forth: broken and fallen blocks are
+    /// put back once off screen (and aren't saved), a respawn refills the plasma shield,
+    /// and touching any beacon, lit before or not, makes it the respawn point and refills
+    /// the shield. Blocks broken out of a freed hostage's cell stay broken, and so do
+    /// lasting blocks ([`BlockLook::lasting`](crate::block::BlockLook::lasting)), which
+    /// are saved.
+    pub rest: bool,
+    /// Each doorway on the map (`@`), by its marker's cell. A studio level takes them
+    /// from the entities' properties.
+    pub doors: &'static [Door],
+}
+
+/// What a doorway is drawn as: the renderer's business.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum DoorLook {
+    /// An art-deco front door.
+    #[default]
+    Deco,
+    /// A club's door.
+    Club,
+    /// A glass door.
+    Glass,
+    /// A metal service door.
+    Metal,
+    /// A hatch.
+    Hatch,
+    /// A pipe to climb into.
+    Pipe,
+}
+
+/// A doorway on the map, as set on its entity in the studio.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Door {
+    /// The cell of its marker.
+    pub col: i32,
+    pub row: i32,
+    /// Its middle, in level pixels: on the 8 px grid or half a tile off it, within the
+    /// marker's column.
+    pub x: i32,
+    /// 1 to 15: the two doorways of a link lead to each other.
+    pub link: u8,
+    pub look: DoorLook,
 }
 
 /// What a pickup is worth when the wassie touches it: the `value` of the `collectible`
@@ -401,10 +463,24 @@ impl Level {
         studio: false,
         markers: None,
         worth: &Worth::DEFAULT,
+        rigs: &[],
+        acts: &[],
+        rest: false,
+        doors: &[],
     };
 
     pub fn width(&self) -> i32 {
         self.rows[0].len() as i32
+    }
+
+    /// How the lever, wagon or iron gate whose marker is at tile `(tx, ty)` is wired.
+    pub fn rig_at(&self, tx: i32, ty: i32) -> Option<&'static Rig> {
+        self.rigs.iter().find(|r| r.col == tx && r.row == ty)
+    }
+
+    /// The doorway whose marker is at tile `(tx, ty)`.
+    pub fn door_at(&self, tx: i32, ty: i32) -> Option<&'static Door> {
+        self.doors.iter().find(|d| d.col == tx && d.row == ty)
     }
 
     /// The zone holding pixel `(x, y)`, if the level has zones and one holds it.
@@ -627,6 +703,15 @@ pub trait Terrain {
     /// Tile at a pixel position.
     fn tile_at_px(&self, x: i32, y: i32) -> Tile {
         self.tile(x.div_euclid(TILE), y.div_euclid(TILE))
+    }
+
+    /// The top, as a pixel row, of the highest moving platform that feet over pixel
+    /// columns `x0..x1` come to rest on, going from row `from_bottom` to row
+    /// `to_bottom`: one they were above, or that has just risen past them, and are now
+    /// at or below. Platforms are floors only: never walls or ceilings, and no shot
+    /// notices one. A map without any has none.
+    fn platform(&self, _x0: i32, _x1: i32, _from_bottom: i32, _to_bottom: i32) -> Option<i32> {
+        None
     }
 
     /// Whether something can stand on tile `(tx, ty)`: rock, a plank or a slope.

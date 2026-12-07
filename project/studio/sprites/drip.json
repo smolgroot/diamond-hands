@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "name": "drip",
+  "image": "generated/sprites/drip.png",
+  "frame": {
+    "width": 8,
+    "height": 8
+  },
+  "anchor": {
+    "x": 4,
+    "y": 4
+  },
+  "animations": [
+    {
+      "name": "fall",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "splash",
+      "frames": [
+        {
+          "index": 1,
+          "duration": 6
+        },
+        {
+          "index": 2,
+          "duration": 6
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/canyon-life.png"
+}

@@ -8,6 +8,10 @@
 //! leading foot sinks a few pixels into the rock the ramp is cut from, so walls are only
 //! looked for above that. Walking down one, a body that was standing is pulled down
 //! onto it rather than stepping off into the air.
+//!
+//! Moving platforms ([`Terrain::platform`]) are floors from above only, like one-way
+//! planks, at any pixel height: a body lands on one, or is scooped up by one rising
+//! into its feet, and stands on it as on any floor.
 
 use crate::{FX, TILE, level::Terrain, level::Tile};
 
@@ -122,7 +126,7 @@ impl Body {
     }
 
     /// Moves by the velocity, stopping at walls, floors, ceilings and the tops of
-    /// one-way planks. Velocity on a blocked axis is zeroed.
+    /// one-way planks and platforms. Velocity on a blocked axis is zeroed.
     pub fn step(&mut self, level: &impl Terrain) -> Contacts {
         let mut contacts = Contacts::default();
         let standing = self.vy_fx >= 0 && self.standing(level);
@@ -193,10 +197,13 @@ impl Body {
                     None
                 }
             };
+            // A platform met first, if one is.
+            let floor = match (floor, self.deck_under(level, old_bottom, r.bottom() + reach)) {
+                (Some(f), Some(d)) => Some(f.min(d)),
+                (f, d) => f.or(d),
+            };
             if let Some(y) = floor {
-                self.y_fx = (y - self.h) * FX;
-                self.vy_fx = 0;
-                contacts.ground = true;
+                self.land(y, contacts);
             }
         } else {
             let ty = r.y.div_euclid(TILE);
@@ -204,24 +211,50 @@ impl Body {
                 self.y_fx = (ty + 1) * TILE * FX;
                 self.vy_fx = 0;
                 contacts.ceiling = true;
+            } else if let Some(y) = self.deck_under(level, old_bottom, r.bottom()) {
+                // A platform rising faster than the body catches it up.
+                self.land(y, contacts);
             }
         }
     }
 
-    /// Whether there is floor directly under the body (without moving it).
+    fn land(&mut self, floor: i32, contacts: &mut Contacts) {
+        self.y_fx = (floor - self.h) * FX;
+        self.vy_fx = 0;
+        contacts.ground = true;
+    }
+
+    /// The platform the feet come to rest on, going from row `from` to row `to`, if one
+    /// is met and no rock overhead keeps the body from being lifted onto it.
+    fn deck_under(&self, level: &impl Terrain, from: i32, to: i32) -> Option<i32> {
+        let r = self.rect();
+        level.platform(r.x, r.right(), from, to).filter(|&deck| {
+            let lifted = Rect::new(r.x, deck - r.h, r.w, from - deck);
+            deck >= from || !tiles_in(&lifted).any(|(tx, ty)| level.tile(tx, ty) == Tile::Solid)
+        })
+    }
+
+    /// Whether there is floor or a platform directly under the body (without moving
+    /// it).
     pub fn on_floor(&self, level: &impl Terrain) -> bool {
         let r = self.rect();
         let ty = r.bottom().div_euclid(TILE);
         (r.x.div_euclid(TILE)..=(r.right() - 1).div_euclid(TILE))
             .any(|tx| matches!(level.tile(tx, ty), Tile::Solid | Tile::OneWay) && r.bottom() == ty * TILE)
+            || self.on_platform(level)
     }
 
-    /// Whether the body stands on something: a slope's floor under its centre, to the
-    /// pixel, or else flat floor directly under it.
+    fn on_platform(&self, level: &impl Terrain) -> bool {
+        let r = self.rect();
+        level.platform(r.x, r.right(), r.bottom(), r.bottom()).is_some()
+    }
+
+    /// Whether the body stands on something: a platform, a slope's floor under its
+    /// centre, to the pixel, or else flat floor directly under it.
     pub fn standing(&self, level: &impl Terrain) -> bool {
         let r = self.rect();
         match level.slope_floor(r.centre_x(), r.bottom()) {
-            Some(y) => (y - r.bottom()).abs() <= 1,
+            Some(y) => (y - r.bottom()).abs() <= 1 || self.on_platform(level),
             None => self.on_floor(level),
         }
     }

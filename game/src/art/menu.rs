@@ -76,6 +76,13 @@ pub const WASSIE_FEET: (i32, i32) = (47, 96);
 /// line, so a long name (PLASMA CELLS) can run past it.
 const LIST_Y: i32 = 24;
 const LIST_STEP: i32 = 16;
+/// Rows the bag shows at once; with more items it scrolls to keep the selection in view.
+const LIST_ROWS: usize = 5;
+
+/// The first item listed when `item` is selected.
+fn list_top(item: u8) -> usize {
+    (item as usize + 1).saturating_sub(LIST_ROWS).min(ITEMS.len().saturating_sub(LIST_ROWS))
+}
 const LIST_ICON_X: i32 = 104;
 const LIST_NAME_X: i32 = 128;
 const LIST_BADGE_X: i32 = 216;
@@ -96,6 +103,7 @@ const GEM: (i32, i32, i32, i32, i32) = (47, 40, 26, 12, 30);
 struct PageKey {
     tab: u8,
     item: u8,
+    top: usize,
     inspecting: bool,
     diamonds: u32,
     fuel: u32,
@@ -108,6 +116,7 @@ impl PageKey {
         Self {
             tab: m.tab,
             item: m.item,
+            top: list_top(m.item),
             inspecting: m.inspecting,
             diamonds: game.diamond_balance() ^ game.world.coins << 20,
             fuel: game.world.player.hover_fuel as u32,
@@ -355,6 +364,38 @@ struct Slot {
     users: u16,
 }
 
+/// The cache's slots, held in small blocks: one list of them would double its way to a
+/// single block of some 24 KB, which a heap cut up by a few pauses can't find room for.
+struct Slots(Vec<Vec<Option<Slot>>>);
+
+/// Slots to a block.
+const BLOCK_SLOTS: usize = 32;
+
+impl Slots {
+    fn get(&self, id: usize) -> Option<&Slot> {
+        self.0[id / BLOCK_SLOTS][id % BLOCK_SLOTS].as_ref()
+    }
+
+    fn get_mut(&mut self, id: usize) -> &mut Option<Slot> {
+        &mut self.0[id / BLOCK_SLOTS][id % BLOCK_SLOTS]
+    }
+
+    /// Adds a slot at the end, and returns its number.
+    fn push(&mut self, slot: Option<Slot>) -> usize {
+        if self.0.last().is_none_or(|b| b.len() == BLOCK_SLOTS) {
+            self.0.push(Vec::with_capacity(BLOCK_SLOTS));
+        }
+        let blocks = self.0.len();
+        let last = &mut self.0[blocks - 1];
+        last.push(slot);
+        (blocks - 1) * BLOCK_SLOTS + last.len() - 1
+    }
+
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+}
+
 /// The menu's tiles and pixels. Call [`MenuScreen::clear`] before dropping it, so the
 /// layer lets go of its tiles.
 pub struct MenuScreen {
@@ -362,7 +403,7 @@ pub struct MenuScreen {
     /// when two cells collide).
     ids: BTreeMap<u32, usize>,
     /// Tiles by slot; `None` for a freed slot, listed in `free` for reuse.
-    slots: Vec<Option<Slot>>,
+    slots: Slots,
     free: Vec<usize>,
     next: Pixels,
     /// The bag's page without its selection (see [`compose_base`]), kept while the bag
@@ -385,7 +426,7 @@ const CELLS_PER_FRAME: usize = 160;
 /// The cell rows the bag repaints when only the selected item changes: the item
 /// names, and the description box's text.
 const BAG_ROWS: [core::ops::RangeInclusive<usize>; 2] = [
-    (LIST_Y / 8) as usize..=((LIST_Y + (ITEMS.len() as i32 - 1) * LIST_STEP) / 8) as usize,
+    (LIST_Y / 8) as usize..=((LIST_Y + (LIST_ROWS as i32 - 1) * LIST_STEP) / 8) as usize,
     (DESC_HEAD_Y / 8) as usize..=(DESC_ROWS_Y[1] / 8) as usize,
 ];
 
@@ -393,7 +434,7 @@ impl MenuScreen {
     pub fn new() -> Self {
         Self {
             ids: BTreeMap::new(),
-            slots: Vec::new(),
+            slots: Slots(Vec::new()),
             free: Vec::new(),
             next: Pixels::new(),
             bag_base: None,
@@ -424,6 +465,10 @@ impl MenuScreen {
                 compose_base(&mut self.next, game);
             } else {
                 match &self.bag_base {
+                    Some(_) if was.is_some_and(|w| w.top != key.top) => {
+                        compose_base(&mut self.next, game);
+                        self.bag_base = Some(self.next.cells.clone());
+                    }
                     Some(base) => self.next.cells.copy_from_slice(base),
                     None => {
                         compose_base(&mut self.next, game);
@@ -466,14 +511,14 @@ impl MenuScreen {
         for i in row * COLS..(row + 1) * COLS {
             let cell = self.next.cells[i];
             let old = (self.shown[i] != NO_SLOT).then_some(self.shown[i] as usize);
-            if old.and_then(|s| self.slots[s].as_ref()).is_some_and(|s| s.cell == cell) {
+            if old.and_then(|s| self.slots.get(s)).is_some_and(|s| s.cell == cell) {
                 continue;
             }
             // Probe from the cell's hash to its slot, or to the first free key.
             let mut key = hash(&cell);
             let found = loop {
                 match self.ids.get(&key) {
-                    Some(&id) if self.slots[id].as_ref().is_some_and(|s| s.cell == cell) => break Some(id),
+                    Some(&id) if self.slots.get(id).is_some_and(|s| s.cell == cell) => break Some(id),
                     Some(_) => key = key.wrapping_add(1),
                     None => break None,
                 }
@@ -486,20 +531,17 @@ impl MenuScreen {
                     let slot = Some(Slot { tile, cell, key, users: 0 });
                     let id = match self.free.pop() {
                         Some(free) => {
-                            self.slots[free] = slot;
+                            *self.slots.get_mut(free) = slot;
                             free
                         }
-                        None => {
-                            self.slots.push(slot);
-                            self.slots.len() - 1
-                        }
+                        None => self.slots.push(slot),
                     };
                     self.ids.insert(key, id);
                     id
                 }
             };
             let (tx, ty) = ((i % COLS) as i32, (i / COLS) as i32);
-            if let Some(slot) = self.slots[id].as_mut() {
+            if let Some(slot) = self.slots.get_mut(id).as_mut() {
                 slot.users += 1;
                 bg.set_tile_dynamic16((tx, MENU_ROW + ty), &slot.tile, effect);
                 set += 1;
@@ -507,12 +549,12 @@ impl MenuScreen {
             self.shown[i] = id as u16;
             // The cell's old tile loses a user, and goes once it has none.
             if let Some(old) = old
-                && let Some(slot) = self.slots[old].as_mut()
+                && let Some(slot) = self.slots.get_mut(old).as_mut()
             {
                 slot.users -= 1;
                 if slot.users == 0 {
                     self.ids.remove(&slot.key);
-                    self.slots[old] = None;
+                    *self.slots.get_mut(old) = None;
                     self.free.push(old);
                 }
             }
@@ -606,21 +648,31 @@ fn bag_page(p: &mut Pixels, game: &Game) {
     p.text("WASSIE", 24, 32, ix::CYAN);
     pedestal(p, WASSIE_FEET.0, WASSIE_FEET.1);
 
-    for (i, info) in ITEMS.iter().enumerate() {
-        let y = LIST_Y + i as i32 * LIST_STEP;
+    let top = list_top(game.menu.item);
+    for (row, info) in ITEMS.iter().skip(top).take(LIST_ROWS).enumerate() {
+        let y = LIST_Y + row as i32 * LIST_STEP;
         p.art(icon(info.item), LIST_ICON_X, y, 1);
         p.text(info.kind, LIST_NAME_X, y + 8, ix::STEEL);
         if info.item.equipped(game) {
             p.art(&EQUIPPED_BADGE, LIST_BADGE_X, y + CELL, 1);
         }
     }
+    // More above or below: a small arrow at the list's right edge.
+    if top > 0 {
+        p.art(&MORE_UP, LIST_BADGE_X + 4, LIST_Y - 6, 1);
+    }
+    if top + LIST_ROWS < ITEMS.len() {
+        p.art(&MORE_DOWN, LIST_BADGE_X + 4, LIST_Y + LIST_ROWS as i32 * LIST_STEP + 1, 1);
+    }
 }
 
 /// What moves with the bag's selection: the item names, the chosen one lit (the arrow
 /// beside it is a sprite), and its description.
 fn bag_selection(p: &mut Pixels, selected: usize) {
-    for (i, info) in ITEMS.iter().enumerate() {
-        let y = LIST_Y + i as i32 * LIST_STEP;
+    let top = list_top(selected as u8);
+    for (row, info) in ITEMS.iter().skip(top).take(LIST_ROWS).enumerate() {
+        let i = top + row;
+        let y = LIST_Y + row as i32 * LIST_STEP;
         let name = if i == selected { ix::WHITE } else { ix::STEEL_LIGHT };
         p.text(info.name, LIST_NAME_X, y, name);
     }
@@ -758,7 +810,7 @@ pub const GEM_GLINTS: [(i32, i32); 3] = [(GEM.0 - 12, GEM.1 + 5), (GEM.0 + 9, GE
 
 /// Where the selection arrow points at item row `i`: the left of its icon.
 pub fn item_cursor(i: u8) -> (i32, i32) {
-    (LIST_ICON_X, LIST_Y + i as i32 * LIST_STEP + 4)
+    (LIST_ICON_X, LIST_Y + (i as usize - list_top(i)) as i32 * LIST_STEP + 4)
 }
 
 /// The bag's icon for each item: 16x16 drawings in [`SPRITE_KEY`] characters, after
@@ -771,8 +823,54 @@ fn icon(item: Item) -> &'static [&'static str] {
         Item::Shield => &SHIELD_ICON,
         Item::Scarf => &SCARF_ICON,
         Item::Cells => &CELL_ICON,
+        Item::Cannonball => &CANNONBALL_ICON,
+        Item::Bass => &BASS_ICON,
     }
 }
+
+/// A fuse-lit iron ball.
+const CANNONBALL_ICON: [&str; 16] = [
+    "................",
+    "............y...",
+    "...........yow..",
+    "..........ko....",
+    ".....kkkkko.....",
+    "...kkGGGGGGkk...",
+    "..kGGSSgGGGGGk..",
+    "..kGSwSgGGGGGk..",
+    ".kGGSSgGGGGGGGk.",
+    ".kGGgGGGGGGGGGk.",
+    ".kGGGGGGGGGGGGk.",
+    ".kGGGGGGGGGGgGk.",
+    "..kGGGGGGGGGgk..",
+    "..kkGGGGGGGgkk..",
+    "...kkkgGGGgkk...",
+    ".....kkkkkk.....",
+];
+
+/// A speaker stack with its sound waves rolling out to the right.
+const BASS_ICON: [&str; 16] = [
+    "................",
+    "................",
+    ".kkkkkkkk.......",
+    "kvvvvvvvvk..C...",
+    "kvkkkkkkvk...C..",
+    "kvkSSSSkvk.C..C.",
+    "kvkSggSkvk..C.C.",
+    "kvkSggSkvk.C..C.",
+    "kvkSSSSkvk..C.C.",
+    "kvkkkkkkvk...C..",
+    "kvvvvvvvvk..C...",
+    ".kkkkkkkk.......",
+    "kvvvvvvvvk......",
+    "kvkkkkkkvk......",
+    ".kkkkkkkk.......",
+    "................",
+];
+
+/// Little arrows on the bag list: more items above, more below.
+const MORE_UP: [&str; 4] = ["...ii...", "..iiii..", ".iiiiii.", "iiiiiiii"];
+const MORE_DOWN: [&str; 4] = ["iiiiiiii", ".iiiiii.", "..iiii..", "...ii..."];
 
 /// The blaster side on: a violet slide with a cyan sight, a magenta energy strip
 /// running to a cyan muzzle, steel trim and a grip raked back.

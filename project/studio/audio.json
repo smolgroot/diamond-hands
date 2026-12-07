@@ -36,6 +36,12 @@
       "name": "Micro-Game Rush",
       "file": "assets/audio/micro-game-rush.xm",
       "format": "xm"
+    },
+    {
+      "id": "the-gnome-untitled-reggae",
+      "name": "the gnome untitled reggae",
+      "file": "assets/audio/mod/the_gnome_-untitled_reggae.mod",
+      "format": "mod"
     }
   ],
   "sfx": [

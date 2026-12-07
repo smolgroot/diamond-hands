@@ -761,10 +761,999 @@
         }
       ],
       "behaviours": []
+    },
+    {
+      "id": "lever",
+      "name": "Lever (shoot it: toggles its channel)",
+      "colour": "#e43048",
+      "sprite": "canyon-lever",
+      "props": [
+        {
+          "name": "channel",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 15
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "wagon",
+      "name": "Rideable wagon (dx, dy in tiles; channel 0 shuttles)",
+      "colour": "#2c5cd8",
+      "sprite": "canyon-wagon",
+      "props": [
+        {
+          "name": "channel",
+          "type": "int",
+          "default": 1,
+          "min": 0,
+          "max": 15
+        },
+        {
+          "name": "dx",
+          "type": "int",
+          "default": 0,
+          "min": -300,
+          "max": 300
+        },
+        {
+          "name": "dy",
+          "type": "int",
+          "default": 0,
+          "min": -150,
+          "max": 150
+        },
+        {
+          "name": "look",
+          "type": "enum",
+          "default": "cart",
+          "options": [
+            "cart",
+            "lift",
+            "bucket",
+            "boat"
+          ]
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "signer",
+      "name": "Signer key console",
+      "colour": "#ffc820",
+      "sprite": "canyon-signer",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "vault-door",
+      "name": "Vault door (opens when every signer is lit)",
+      "colour": "#c0b8e0",
+      "sprite": "canyon-vault",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "iron-gate",
+      "name": "Iron gate (open while its channel is on)",
+      "colour": "#685890",
+      "sprite": "canyon-gate",
+      "props": [
+        {
+          "name": "channel",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 15
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "sheriff-wassie",
+      "name": "Sheriff wassie",
+      "colour": "#f8d048",
+      "sprite": "western-folk",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "barkeep-wassie",
+      "name": "Barkeep wassie",
+      "colour": "#ff78b0",
+      "sprite": "western-folk",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "prospector-wassie",
+      "name": "Prospector wassie",
+      "colour": "#b86838",
+      "sprite": "western-folk",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "cowgirl-wassie",
+      "name": "Cowgirl wassie",
+      "colour": "#60c8ff",
+      "sprite": "western-folk",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "vulture",
+      "name": "Vulture (decor)",
+      "colour": "#802c38",
+      "sprite": "vulture",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "tumbleweed",
+      "name": "Tumbleweed (decor)",
+      "colour": "#b86838",
+      "sprite": "tumbleweed",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "roadrunner",
+      "name": "Roadrunner (decor)",
+      "colour": "#2c60d8",
+      "sprite": "roadrunner",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "lizard",
+      "name": "Lizard (decor)",
+      "colour": "#70d848",
+      "sprite": "lizard",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "prairie-dog",
+      "name": "Prairie dog (decor, pops up)",
+      "colour": "#e0a060",
+      "sprite": "prairie-dog",
+      "props": [
+        {
+          "name": "every",
+          "type": "int",
+          "default": 120,
+          "min": 30,
+          "max": 600
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "chicken",
+      "name": "Chicken (decor)",
+      "colour": "#f8f8f8",
+      "sprite": "chicken",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "horse",
+      "name": "Horse (decor)",
+      "colour": "#a85830",
+      "sprite": "horse",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "cowfolk",
+      "name": "Townsfolk walker (decor; look 0 cowboy, 1 dancer, 2 miner)",
+      "colour": "#f87820",
+      "sprite": "cowfolk",
+      "props": [
+        {
+          "name": "look",
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 2
+        },
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "windmill",
+      "name": "Windmill wheel (decor)",
+      "colour": "#e04050",
+      "sprite": "windmill",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "campfire",
+      "name": "Campfire (decor)",
+      "colour": "#ff9020",
+      "sprite": "campfire",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "butterfly",
+      "name": "Butterfly (decor)",
+      "colour": "#ff9840",
+      "sprite": "butterfly",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "balloon",
+      "name": "Hot-air balloon (decor)",
+      "colour": "#ff78b0",
+      "sprite": "balloon",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "glowfly",
+      "name": "Glowfly (decor)",
+      "colour": "#ffe878",
+      "sprite": "glowfly",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "mole",
+      "name": "Mine mole (decor, pops up)",
+      "colour": "#686090",
+      "sprite": "mole",
+      "props": [
+        {
+          "name": "every",
+          "type": "int",
+          "default": 120,
+          "min": 30,
+          "max": 600
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "btc-flag",
+      "name": "Bitcoin flag (decor)",
+      "colour": "#f87818",
+      "sprite": "btc-flag",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "miner-worker",
+      "name": "Miner at work (decor)",
+      "colour": "#f0c028",
+      "sprite": "miner-worker",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "drip",
+      "name": "Water drip (decor, falls from its spot)",
+      "colour": "#58c0f8",
+      "sprite": "drip",
+      "props": [
+        {
+          "name": "every",
+          "type": "int",
+          "default": 120,
+          "min": 30,
+          "max": 600
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "door",
+      "name": "Door (press Up; the two of one link are a pair)",
+      "colour": "#ff58a8",
+      "sprite": "sol-door",
+      "props": [
+        {
+          "name": "link",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 15
+        },
+        {
+          "name": "look",
+          "type": "enum",
+          "default": "deco",
+          "options": [
+            "deco",
+            "club",
+            "glass",
+            "metal",
+            "hatch",
+            "pipe"
+          ]
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "gear-cannonball",
+      "name": "Gear: Cannonball (ground pound)",
+      "colour": "#ffd830",
+      "sprite": "sol-gear",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "gear-bass",
+      "name": "Gear: Bass Cannon",
+      "colour": "#981860",
+      "sprite": "sol-gear",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "cracked-block",
+      "name": "Cracked block (only a Cannonball slam breaks it)",
+      "colour": "#ff90c0",
+      "sprite": "cracked-block-sheen",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "chrome-block",
+      "name": "Chrome block (only the Bass beam breaks it)",
+      "colour": "#c8d0e8",
+      "sprite": "chrome-block-sheen",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "coconut",
+      "name": "Coconut (drops when the wassie walks under)",
+      "colour": "#a86028",
+      "sprite": "sol-coconut",
+      "props": [],
+      "behaviours": [
+        {
+          "id": "hazard",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "id": "lifeguard-wassie",
+      "name": "Lifeguard wassie",
+      "colour": "#e82840",
+      "sprite": "sol-npc",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "dj-wassie",
+      "name": "DJ wassie",
+      "colour": "#8830c0",
+      "sprite": "sol-npc",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "surfer-wassie",
+      "name": "Surfer wassie",
+      "colour": "#50d0f8",
+      "sprite": "sol-npc",
+      "props": [
+        {
+          "name": "talk",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "seagull",
+      "name": "Seagull (decor, flies off when neared)",
+      "colour": "#d0d8f0",
+      "sprite": "sol-seagull",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "flamingo",
+      "name": "Flamingo (decor, struts off)",
+      "colour": "#ff70b0",
+      "sprite": "sol-flamingo",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "beach-ball",
+      "name": "Beach ball (decor, hops away)",
+      "colour": "#f84858",
+      "sprite": "sol-beach-ball",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "sand-crab",
+      "name": "Sand crab (decor, scurries)",
+      "colour": "#f86830",
+      "sprite": "sol-sand-crab",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 48,
+          "min": 0,
+          "max": 640
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "fish",
+      "name": "Fish (decor, swims in the glass)",
+      "colour": "#ffa028",
+      "sprite": "sol-fish",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 48,
+          "min": 0,
+          "max": 640
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "compy",
+      "name": "Compy (decor, tiny dino scurrying)",
+      "colour": "#78c838",
+      "sprite": "sol-compy",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 48,
+          "min": 0,
+          "max": 640
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "convertible",
+      "name": "Convertible (decor, drives back and forth)",
+      "colour": "#ff58a8",
+      "sprite": "sol-convertible",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 160,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 4
+        },
+        {
+          "name": "dir",
+          "type": "int",
+          "default": 1,
+          "min": -1,
+          "max": 1
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "tour-jeep",
+      "name": "Tour jeep (decor; span 0 = parked)",
+      "colour": "#e8b020",
+      "sprite": "sol-tour-jeep",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        },
+        {
+          "name": "dir",
+          "type": "int",
+          "default": 1,
+          "min": -1,
+          "max": 1
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "jetski",
+      "name": "Jetski (decor, on water)",
+      "colour": "#30c0e8",
+      "sprite": "sol-jetski",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 160,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 2,
+          "min": 1,
+          "max": 4
+        },
+        {
+          "name": "dir",
+          "type": "int",
+          "default": 1,
+          "min": -1,
+          "max": 1
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "sol-folk",
+      "name": "Miami folk (decor; look 0 skater, 1 surfer, 2 influencer, 3 jogger)",
+      "colour": "#10a078",
+      "sprite": "sol-folk",
+      "props": [
+        {
+          "name": "look",
+          "type": "int",
+          "default": 0,
+          "min": 0,
+          "max": 3
+        },
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "pterodactyl",
+      "name": "Pterodactyl (decor, circles)",
+      "colour": "#c05828",
+      "sprite": "sol-pterodactyl",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "blimp",
+      "name": "Blimp, GM SOL (decor, drifts)",
+      "colour": "#c0a0f0",
+      "sprite": "sol-blimp",
+      "props": [
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        },
+        {
+          "name": "speed",
+          "type": "int",
+          "default": 1,
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "dolphin",
+      "name": "Dolphin (decor, leaps `span` px every `every` frames)",
+      "colour": "#3878d8",
+      "sprite": "sol-dolphin",
+      "props": [
+        {
+          "name": "every",
+          "type": "int",
+          "default": 180,
+          "min": 30,
+          "max": 600
+        },
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "park-gate",
+      "name": "Park gate leaf (decor; side -1 left, 1 right; opens within span px)",
+      "colour": "#a06030",
+      "sprite": "sol-park-gate",
+      "props": [
+        {
+          "name": "side",
+          "type": "int",
+          "default": -1,
+          "min": -1,
+          "max": 1
+        },
+        {
+          "name": "span",
+          "type": "int",
+          "default": 64,
+          "min": 0,
+          "max": 640
+        }
+      ],
+      "behaviours": []
+    },
+    {
+      "id": "pelican",
+      "name": "Pelican (decor)",
+      "colour": "#f0e0a0",
+      "sprite": "sol-pelican",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "parrot",
+      "name": "Parrot (decor)",
+      "colour": "#e83030",
+      "sprite": "sol-parrot",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "sunbather",
+      "name": "Sunbather (decor)",
+      "colour": "#ffb070",
+      "sprite": "sol-sunbather",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "volleyball",
+      "name": "Beach volleyball (decor)",
+      "colour": "#ffe060",
+      "sprite": "sol-volleyball",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "dancer",
+      "name": "Dancer (decor)",
+      "colour": "#e040d0",
+      "sprite": "sol-dancer",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "disco-ball",
+      "name": "Disco ball (decor, hangs from its point)",
+      "colour": "#e0e0ff",
+      "sprite": "sol-disco-ball",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "speaker-stack",
+      "name": "Speaker stack (decor)",
+      "colour": "#605090",
+      "sprite": "sol-speaker-stack",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "neon-sign",
+      "name": "Neon flamingo sign (decor)",
+      "colour": "#ff40a0",
+      "sprite": "sol-neon-sign",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "sol-flag",
+      "name": "Sol flag (decor)",
+      "colour": "#ff8830",
+      "sprite": "sol-flag",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "tiki-torch",
+      "name": "Tiki torch (decor)",
+      "colour": "#ff9020",
+      "sprite": "sol-tiki-torch",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "brazier",
+      "name": "Brazier (decor)",
+      "colour": "#f85818",
+      "sprite": "sol-brazier",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "bronto",
+      "name": "Bronto (decor, munching behind the front tiles)",
+      "colour": "#508838",
+      "sprite": "sol-bronto",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "ice-cart",
+      "name": "Ice cream cart (decor)",
+      "colour": "#70e0c0",
+      "sprite": "sol-ice-cart",
+      "props": [],
+      "behaviours": []
+    },
+    {
+      "id": "water-glint",
+      "name": "Water glint (decor)",
+      "colour": "#a0f0ff",
+      "sprite": "sol-water-glint",
+      "props": [],
+      "behaviours": []
     }
   ],
   "physics": {
-    "mode": "platformer",
+    "mode": "topdown",
     "platformer": {
       "gravity": 56,
       "fallGravity": 80,

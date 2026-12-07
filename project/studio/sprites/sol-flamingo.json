@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "name": "sol-flamingo",
+  "image": "generated/sprites/sol-flamingo.png",
+  "frame": {
+    "width": 16,
+    "height": 32
+  },
+  "anchor": {
+    "x": 8,
+    "y": 32
+  },
+  "animations": [
+    {
+      "name": "stand",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 48
+        },
+        {
+          "index": 1,
+          "duration": 14
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "run",
+      "frames": [
+        {
+          "index": 2,
+          "duration": 4
+        },
+        {
+          "index": 3,
+          "duration": 4
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/sol-life.png"
+}

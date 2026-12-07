@@ -45,6 +45,20 @@ pub enum Speaker {
     /// The old miner down in the sewers under Ethereum City, who still remembers
     /// proof of work.
     Miner,
+    /// The sheriff of Satoshi Canyon's town.
+    Sheriff,
+    /// The barkeep of its saloon.
+    Barkeep,
+    /// The old prospector, lantern in hand.
+    Prospector,
+    /// The cowgirl with the lasso.
+    Cowgirl,
+    /// The lifeguard wassie on Sol City's beach.
+    Lifeguard,
+    /// The DJ wassie at the pool party club.
+    Dj,
+    /// The surfer wassie down at the marina.
+    Surfer,
 }
 
 impl Speaker {
@@ -66,6 +80,13 @@ impl Speaker {
             Speaker::Doorman => "DOORMAN",
             Speaker::Degen => "DEGEN WASSIE",
             Speaker::Miner => "OLD MINER",
+            Speaker::Sheriff => "SHERIFF",
+            Speaker::Barkeep => "BARKEEP",
+            Speaker::Prospector => "PROSPECTOR",
+            Speaker::Cowgirl => "COWGIRL",
+            Speaker::Lifeguard => "LIFEGUARD",
+            Speaker::Dj => "DJ WASSIE",
+            Speaker::Surfer => "SURFER WASSIE",
         }
     }
 }

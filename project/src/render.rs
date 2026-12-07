@@ -25,7 +25,7 @@ use diamond_hands_logic::{
     game::{Deal, FILES, MAP_WALK_FRAMES, PAYOUT_FRAMES, PENGUIN_WALK_FRAMES, file_menu, options_menu, pause_menu, title_menu},
     inventory::SHIELD_CELLS,
     level::{Theme, Tile},
-    levels::{MAP, PlaceStatus},
+    levels::{self, MAP, PlaceStatus},
     player::{Aim, HOVER_FRAMES, PlayerState},
     shot::ShotKind,
     arrival::{GUIDE_W, Gear},
@@ -45,6 +45,7 @@ use crate::{
     },
     font::{self, Font},
     screens,
+    world_map,
 };
 
 /// Art only one level uses, loaded while that level is on screen: sprite VRAM holds
@@ -155,11 +156,9 @@ pub struct Renderer {
     dialog_text: ui::DialogText,
     /// The line, characters shown and prompt arrow last painted into `dialog_text`.
     dialog_painted: Option<(u8, u16, Option<i32>)>,
-    /// The world map's layer, painted when the map opens and dropped when it closes:
+    /// The world map's layer, filled when the map opens and dropped when it closes:
     /// its tiles don't fit in background VRAM beside a level's.
     map: Option<RegularBackground>,
-    /// The map's painting while it is under way.
-    map_painter: Option<ui::MapPainter>,
     /// Map markers for places still being built and places still locked, and the badge
     /// on cleared ones.
     soon: SpriteVram,
@@ -255,7 +254,6 @@ impl Renderer {
             dialog_text,
             dialog_painted: None,
             map: None,
-            map_painter: None,
             soon: ui::soon_marker(),
             locked: ui::lock_marker(),
             clear_badge: ui::clear_badge(),
@@ -301,20 +299,15 @@ impl Renderer {
         }
         if game.scene == Scene::Map {
             if self.map.is_none() {
-                self.map = Some(layer(Priority::P0, RegularBackgroundSize::Background32x32));
-                self.map_painter = Some(ui::MapPainter::new());
-            }
-            // The map fills in from the top over its first frames.
-            if let (Some(map), Some(painter)) = (&mut self.map, &mut self.map_painter)
-                && painter.step(map, has_spare_time)
-            {
-                self.map_painter = None;
+                let mut map = layer(Priority::P0, RegularBackgroundSize::Background32x32);
+                world_map::paint(&mut map);
+                frame.set_background_palette(world_map::SLOT, world_map::palette());
+                self.map = Some(map);
             }
             self.draw_map(game, frame);
             return;
         }
         self.map = None;
-        self.map_painter = None;
         let world = &game.world;
         // Big hits jolt the view a pixel or two; each ordinary shot, a pixel each way.
         let shake = match () {
@@ -1105,42 +1098,43 @@ impl Renderer {
     /// what lies there. After a clear, the wassie walks the road to the place it
     /// unlocked.
     fn draw_map(&mut self, game: &Game, frame: &mut GraphicsFrame) {
-        self.font.draw_centred(frame, "WORLD MAP", 6, true);
+        // The title and tally in the bar above the islands, the place's lines below.
+        self.font.draw(frame, "WORLD MAP", 6, 2, false);
         let mut buf = [0; 10];
         let mut total = [0; 10];
         let cleared = font::number(game.map_cleared().count_ones(), &mut buf);
         let built = font::number(diamond_hands_logic::levels::ALL.len() as u32, &mut total);
-        let tally_w = Font::width("CLEARED ", false) + Font::width(cleared, false) + Font::width("/", false);
-        let x = (WIDTH - tally_w - Font::width(built, false)) / 2;
-        self.font.draw(frame, "CLEARED", x, 24, false);
-        self.font.draw(frame, cleared, x + Font::width("CLEARED ", false), 24, false);
-        self.font.draw(frame, "/", x + tally_w - Font::width("/", false), 24, false);
-        self.font.draw(frame, built, x + tally_w, 24, false);
+        let x = WIDTH - 6 - Font::width(built, false);
+        self.font.draw(frame, built, x, 2, false);
+        self.font.draw(frame, "/", x - Font::width("/", false), 2, false);
+        let x = x - Font::width("/", false) - Font::width(cleared, false);
+        self.font.draw(frame, cleared, x, 2, false);
+        self.font.draw(frame, "CLEARED", x - Font::width("CLEARED ", false), 2, false);
 
         let index = (game.cursor as usize).min(MAP.len() - 1);
         let place = &MAP[index];
         let status = place.status(game.map_cleared());
-        self.font.draw_centred(frame, place.name, 113, true);
+        self.font.draw_centred(frame, place.name, 118, true);
         match status {
-            PlaceStatus::Cleared => self.font.draw_centred(frame, "CLEARED", 130, false),
+            PlaceStatus::Cleared => self.font.draw_centred(frame, "CLEARED", 134, false),
             PlaceStatus::Open if game.fresh == Some(index as u8) => {
-                self.font.draw_centred(frame, "NEW! UNLOCKED", 130, false)
+                self.font.draw_centred(frame, "NEW! UNLOCKED", 134, false)
             }
-            PlaceStatus::Open => self.font.draw_centred(frame, "UNLOCKED", 130, false),
+            PlaceStatus::Open => self.font.draw_centred(frame, "UNLOCKED", 134, false),
             PlaceStatus::Locked => {
                 let before = MAP[index.saturating_sub(1)].name;
                 let w = Font::width("LOCKED: CLEAR ", false) + Font::width(before, false);
                 let x = (WIDTH - w) / 2;
-                self.font.draw(frame, "LOCKED: CLEAR", x, 130, false);
-                self.font.draw(frame, before, x + Font::width("LOCKED: CLEAR ", false), 130, false);
+                self.font.draw(frame, "LOCKED: CLEAR", x, 134, false);
+                self.font.draw(frame, before, x + Font::width("LOCKED: CLEAR ", false), 134, false);
             }
-            PlaceStatus::Soon => self.font.draw_centred(frame, "COMING SOON", 130, false),
+            PlaceStatus::Soon => self.font.draw_centred(frame, "COMING SOON", 134, false),
             PlaceStatus::Upcoming if game.fresh == Some(index as u8) => {
-                self.font.draw_centred(frame, "NEW! UNLOCKED: COMING SOON", 130, false)
+                self.font.draw_centred(frame, "NEW! UNLOCKED: COMING SOON", 134, false)
             }
-            PlaceStatus::Upcoming => self.font.draw_centred(frame, "UNLOCKED: COMING SOON", 130, false),
+            PlaceStatus::Upcoming => self.font.draw_centred(frame, "UNLOCKED: COMING SOON", 134, false),
         }
-        self.font.draw_centred(frame, place.blurb, 141, false);
+        self.font.draw_centred(frame, place.blurb, 143, false);
         let hint = if place.playable(game.map_cleared()) { "A: PLAY   B: BACK" } else { "B: BACK" };
         self.font.draw_centred(frame, hint, 152, false);
 
@@ -1149,9 +1143,7 @@ impl Renderer {
         let walk = game.map_walk.filter(|_| t < MAP_WALK_FRAMES as i32);
         let ((px, py), hop) = match walk {
             Some((from, to)) => {
-                let (a, b) = (&MAP[from as usize], &MAP[to as usize]);
-                let n = MAP_WALK_FRAMES as i32;
-                let at = (a.x + (b.x - a.x) * t / n, a.y + (b.y - a.y) * t / n);
+                let at = levels::walk(from as usize, to as usize, t, MAP_WALK_FRAMES as i32);
                 (at, (t / 4 % 2) * 2)
             }
             None => ((place.x, place.y), (game.frame / 12 % 2) as i32),
@@ -1443,9 +1435,10 @@ impl Renderer {
                 ShotKind::Bolt if vertical => (&c.bolt_up, cx - 3, if down { r.bottom() - 16 } else { r.y }),
                 ShotKind::Bolt if left => (&c.bolt, r.x, r.y - 2),
                 ShotKind::Bolt => (&c.bolt, r.right() - 16, r.y - 2),
-                ShotKind::Beam if diagonal => (&c.beam_diagonal, cx - 16 - 4 * sx, cy - 16 - 4 * sy),
-                ShotKind::Beam if vertical => (&c.beam_up, cx - 4, cy - 16),
-                ShotKind::Beam => (&c.beam, r.x, r.y),
+                // The Bass Cannon is Sol City's, which the studio screen draws.
+                ShotKind::Beam | ShotKind::Bass if diagonal => (&c.beam_diagonal, cx - 16 - 4 * sx, cy - 16 - 4 * sy),
+                ShotKind::Beam | ShotKind::Bass if vertical => (&c.beam_up, cx - 4, cy - 16),
+                ShotKind::Beam | ShotKind::Bass => (&c.beam, r.x, r.y),
                 ShotKind::Bullet => (&v.plasma, r.x - 1, r.y - 2),
                 ShotKind::Bomb => (&v.bomb, r.x, r.y),
                 ShotKind::Shockwave => (&v.shockwave, r.x - 3, r.y - 4),
@@ -1642,8 +1635,8 @@ impl Renderer {
                         .show(frame);
                     continue;
                 }
-                // Sol City's crab bots: the studio ROM draws that level.
-                FxKind::CrabWreck | FxKind::CopWreck => continue,
+                // Sol City's crab bots and gear: the studio ROM draws that level.
+                FxKind::CrabWreck | FxKind::CopWreck | FxKind::Shock | FxKind::Ring => continue,
                 FxKind::CoinPop | FxKind::Splat => {
                     let Some(casino) = self.level_art.as_ref().and_then(LevelArt::casino) else {
                         continue;
@@ -1988,7 +1981,7 @@ impl Renderer {
                     (&floor.ninja.sprite(pose as usize), left, r.bottom() - 32, flip)
                 }
                 // Sol City's people and creatures: the studio ROM draws that level.
-                ActorKind::Dino | ActorKind::Npc | ActorKind::Portal | ActorKind::Gate | ActorKind::Blockade | ActorKind::Block(_) | ActorKind::Crab | ActorKind::Prisoner | ActorKind::Cop | ActorKind::Emerald | ActorKind::Mentor | ActorKind::Stalactite | ActorKind::Cart | ActorKind::Hostage | ActorKind::Fence | ActorKind::Grid | ActorKind::Pump => continue,
+                ActorKind::Dino | ActorKind::Npc | ActorKind::Portal | ActorKind::Gate | ActorKind::Blockade | ActorKind::Block(_) | ActorKind::Crab | ActorKind::Prisoner | ActorKind::Cop | ActorKind::Emerald | ActorKind::Mentor | ActorKind::Stalactite | ActorKind::Cart | ActorKind::Hostage | ActorKind::Fence | ActorKind::Grid | ActorKind::Pump | ActorKind::Lever | ActorKind::Wagon | ActorKind::Signer | ActorKind::Vault | ActorKind::IronGate | ActorKind::Door | ActorKind::GearCannonball | ActorKind::GearBass => continue,
                 ActorKind::Part | ActorKind::Terminal | ActorKind::Dealer => {
                     let Some(floor) = floor else {
                         continue;

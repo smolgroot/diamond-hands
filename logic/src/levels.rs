@@ -114,50 +114,77 @@ impl Place {
     }
 }
 
-/// In play order, the order the map cursor walks them: west to east, then up past
-/// Ethereum City to Satoshi Canyon.
+/// In play order, the order the map cursor walks them: clockwise round the four islands,
+/// from the south west back to it, a bridge between each place and the next. The map's
+/// picture is drawn by `tools/world-map/draw-map.py`, with its roads through these points.
 pub static MAP: [Place; 5] = [
     Place {
         name: "THE BADLANDS",
         blurb: "MOSSY CLIFFS. BERA 3000 WAITS.",
-        x: 44,
-        y: 104,
+        x: 36,
+        y: 96,
         order: 0,
         level: Some(0),
     },
     Place {
         name: "SOLANA TRENCHES",
         blurb: "MEMECOIN CASINO. SAM RUNS IT.",
-        x: 120,
-        y: 64,
+        x: 56,
+        y: 44,
         order: 1,
         level: Some(1),
     },
     Place {
         name: "SOL CITY",
-        blurb: "BEACH, DINOS AND A WORMHOLE.",
-        x: 168,
-        y: 116,
+        blurb: "DOORS, DINOS AND A WORMHOLE.",
+        x: 184,
+        y: 44,
         order: 2,
         level: Some(2),
     },
     Place {
         name: "ETHEREUM CITY",
         blurb: "CL207'S PLASMA SHIELD AWAITS.",
-        x: 212,
-        y: 60,
+        x: 200,
+        y: 96,
         order: 3,
         level: Some(3),
     },
     Place {
         name: "SATOSHI CANYON",
         blurb: "THE FAR WEST. MIND THE MINES.",
-        x: 210,
-        y: 34,
+        x: 88,
+        y: 92,
         order: 4,
         level: Some(4),
     },
 ];
+
+/// The corners of the road from each place to the next, both places included. Every
+/// stretch is level or upright.
+pub static ROADS: [&[(i32, i32)]; MAP.len() - 1] = [
+    &[(36, 96), (36, 84), (56, 84), (56, 44)],
+    &[(56, 44), (92, 44), (92, 36), (148, 36), (148, 44), (184, 44)],
+    &[(184, 44), (212, 44), (212, 96), (200, 96)],
+    &[(200, 96), (160, 96), (160, 104), (100, 104), (100, 92), (88, 92)],
+];
+
+/// Where a walk along the road from place `from` to the later place `to` has got to,
+/// `t` of `n` steps in, at an even pace.
+pub fn walk(from: usize, to: usize, t: i32, n: i32) -> (i32, i32) {
+    let stretches = || ROADS[from..to].iter().flat_map(|road| road.windows(2));
+    let length = |s: &[(i32, i32)]| (s[1].0 - s[0].0).abs() + (s[1].1 - s[0].1).abs();
+    let mut left = stretches().map(length).sum::<i32>() * t.clamp(0, n) / n;
+    for s in stretches() {
+        let len = length(s);
+        if left <= len {
+            let (a, b) = (s[0], s[1]);
+            return (a.0 + (b.0 - a.0).signum() * left, a.1 + (b.1 - a.1).signum() * left);
+        }
+        left -= len;
+    }
+    (MAP[to].x, MAP[to].y)
+}
 
 /// The map place for level `index`, or the first place.
 pub fn place_of(index: u8) -> usize {
@@ -177,6 +204,25 @@ mod tests {
         assert_eq!(frontier(0), 0);
         assert_eq!(frontier(0b1), 1);
         assert_eq!(frontier(ALL_CLEARED), ALL.len() as u8 - 1);
+    }
+
+    #[test]
+    fn roads_join_each_place_to_the_next() {
+        for (i, road) in ROADS.iter().enumerate() {
+            assert_eq!(road[0], (MAP[i].x, MAP[i].y));
+            assert_eq!(road[road.len() - 1], (MAP[i + 1].x, MAP[i + 1].y));
+            assert!(road.windows(2).all(|s| s[0].0 == s[1].0 || s[0].1 == s[1].1), "road {i} has a slant");
+        }
+    }
+
+    #[test]
+    fn a_walk_follows_the_road() {
+        assert_eq!(walk(0, 1, 0, 72), (36, 96));
+        // 72 pixels of road: 12 up, 20 across, then 40 up to the Trenches.
+        assert_eq!(walk(0, 1, 12, 72), (36, 84));
+        assert_eq!(walk(0, 1, 22, 72), (46, 84));
+        assert_eq!(walk(0, 1, 72, 72), (56, 44));
+        assert_eq!(walk(0, 2, 72, 72), (MAP[2].x, MAP[2].y));
     }
 
     #[test]

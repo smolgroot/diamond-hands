@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "mine-cart",
-  "image": "generated/sprites/mine-cart.png",
+  "image": "generated/sprites/mine-cart-day.png",
   "frame": {
     "width": 32,
     "height": 16
@@ -39,5 +39,6 @@
       ],
       "loop": true
     }
-  ]
+  ],
+  "palette": "generated/palettes/canyon-life.png"
 }

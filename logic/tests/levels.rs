@@ -10,6 +10,7 @@ use diamond_hands_logic::{
     levels,
     physics::Body,
     player::{JUMP_APEX, PLAYER_H, PLAYER_W, Player},
+    rig::MAX_WAGONS,
 };
 
 #[test]
@@ -52,6 +53,9 @@ fn maps_are_well_formed() {
             .filter(|&(c, _, _)| matches!(ActorKind::from_marker(c), Some(ActorKind::Block(_))))
             .count();
         assert!(blocks <= MAX_BLOCKS, "{name}: {blocks} blocks, at most {MAX_BLOCKS}");
+        // As would a wagon.
+        let wagons = count(b'_');
+        assert!(wagons <= MAX_WAGONS, "{name}: {wagons} wagons, at most {MAX_WAGONS}");
 
         if boss {
             let (arena_x, _) = level.find(b'X').unwrap();
@@ -67,12 +71,55 @@ fn maps_are_well_formed() {
             }
             assert!(boss_x > arena_x, "{name}: boss inside the arena");
         }
+        // Every lever, wagon and iron gate is wired, and nothing else is.
+        let wired = level.markers().filter(|&(c, _, _)| matches!(c, b'!' | b'_' | b'[')).count();
+        assert_eq!(level.rigs.len(), wired, "{name}: a wiring for each lever, wagon and iron gate");
+        for (c, tx, ty) in level.markers().filter(|&(c, _, _)| matches!(c, b'!' | b'_' | b'[')) {
+            let rig = level.rig_at(tx, ty).unwrap_or_else(|| panic!("{name}: {} at ({tx},{ty}) is not wired", c as char));
+            let least = if c == b'_' { 0 } else { 1 };
+            assert!((least..16).contains(&rig.channel), "{name}: channel {} at ({tx},{ty})", rig.channel);
+            if c == b'_' {
+                // A wagon on a channel needs a lever to move it, and its line, deck and
+                // all, stays on the map.
+                let thrown = |r: &diamond_hands_logic::rig::Rig| r.channel == rig.channel && level.char_at(r.col, r.row) == b'!';
+                assert!(rig.channel == 0 || level.rigs.iter().any(thrown), "{name}: no lever for the wagon at ({tx},{ty})");
+                for (x, y) in [rig.home(), rig.destination()] {
+                    let deck = diamond_hands_logic::rig::deck(x, y);
+                    assert!(
+                        deck.x >= 0 && deck.right() <= level.px_width() && deck.y >= 0 && deck.bottom() <= level.px_height(),
+                        "{name}: the wagon at ({tx},{ty}) leaves the map"
+                    );
+                }
+            }
+        }
+        for &(waypoint, _) in level.acts {
+            assert!((waypoint as usize) < level.route.len(), "{name}: an action at waypoint {waypoint}, past the route's end");
+        }
+        assert!(level.acts.is_sorted_by_key(|a| a.0), "{name}: actions listed in route order");
         let people = level.markers().filter(|&(c, _, _)| matches!(c, b'e' | b'c' | b'f' | b'I' | b'5')).count();
         assert_eq!(people, level.npcs.len(), "{name}: lines for everyone on the map");
 
+        // Every doorway is wired, stands where its wiring says, on a floor, and leads to
+        // exactly one other.
+        assert_eq!(level.doors.len(), count(b'@'), "{name}: a wiring for each doorway");
+        for (_, tx, ty) in level.markers().filter(|&(c, _, _)| c == b'@') {
+            let door = level.door_at(tx, ty).unwrap_or_else(|| panic!("{name}: the door at ({tx},{ty}) is not wired"));
+            assert!((1..=15).contains(&door.link), "{name}: link {} at ({tx},{ty})", door.link);
+            assert_eq!(door.x.div_euclid(TILE), tx, "{name}: the door at ({tx},{ty}) is off its marker");
+            let paired = level.doors.iter().filter(|d| d.link == door.link).count();
+            assert_eq!(paired, 2, "{name}: door link {} at ({tx},{ty}) pairs {paired}", door.link);
+            for col in (door.x - 8).div_euclid(TILE)..=(door.x + 7).div_euclid(TILE) {
+                assert!(level.is_floor(col, ty + 1), "{name}: no floor under the door at ({tx},{ty}), column {col}");
+            }
+        }
+        // Gear is owned while its pickup is taken: one of each at most.
+        for gear in [b'<', b'>'] {
+            assert!(count(gear) <= 1, "{name}: two of the gear {}", gear as char);
+        }
+
         for (c, tx, ty) in level.markers() {
             assert_eq!(level.tile(tx, ty), Tile::Empty, "{name}: {} at ({tx},{ty}) is in rock", c as char);
-            let grounded = matches!(c, b'P' | b'C' | b'b' | b's' | b't' | b'B' | b'x' | b'e' | b'c' | b'w' | b'h' | b'm' | b'a' | b'f' | b'z' | b'I' | b'4' | b'5' | b'7' | b'8');
+            let grounded = matches!(c, b'P' | b'C' | b'b' | b's' | b't' | b'B' | b'x' | b'e' | b'c' | b'w' | b'h' | b'm' | b'a' | b'f' | b'z' | b'I' | b'4' | b'5' | b'7' | b'8' | b'@');
             if grounded {
                 assert!(level.is_floor(tx, ty + 1), "{name}: {} at ({tx},{ty}) floats", c as char);
             }
@@ -401,7 +448,20 @@ fn the_trenches_hatch_holds_from_above() {
 fn studio_actors_start_clear_of_terrain() {
     for (index, level) in levels::ALL.iter().enumerate().filter(|(_, l)| l.studio) {
         let world = World::new(index as u8, Difficulty::Normal);
-        for a in world.placed_actors().iter().filter(|a| a.kind.is_enemy() || matches!(a.kind, ActorKind::Npc | ActorKind::Portal | ActorKind::Gate | ActorKind::Grid | ActorKind::Pump)) {
+        let stands = |kind| {
+            matches!(
+                kind,
+                ActorKind::Npc
+                    | ActorKind::Portal
+                    | ActorKind::Gate
+                    | ActorKind::Grid
+                    | ActorKind::Pump
+                    | ActorKind::Door
+                    | ActorKind::GearCannonball
+                    | ActorKind::GearBass
+            )
+        };
+        for a in world.placed_actors().iter().filter(|a| a.kind.is_enemy() || a.kind.is_rigged() || stands(a.kind)) {
             let r = a.rect();
             let clips = (r.y.div_euclid(TILE)..=(r.bottom() - 1).div_euclid(TILE))
                 .any(|ty| (r.x.div_euclid(TILE)..=(r.right() - 1).div_euclid(TILE)).any(|tx| level.tile(tx, ty) == Tile::Solid));

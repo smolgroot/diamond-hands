@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "sol-blimp",
+  "image": "generated/sprites/sol-blimp.png",
+  "frame": {
+    "width": 64,
+    "height": 32
+  },
+  "anchor": {
+    "x": 32,
+    "y": 16
+  },
+  "animations": [
+    {
+      "name": "drift",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 24
+        },
+        {
+          "index": 1,
+          "duration": 24
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/sol-life.png"
+}

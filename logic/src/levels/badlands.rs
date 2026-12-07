@@ -221,4 +221,8 @@ pub static BADLANDS: Level = Level {
     studio: false,
     markers: Some(&MARKERS),
     worth: &Worth::DEFAULT,
+    rigs: &[],
+    acts: &[],
+    rest: false,
+    doors: &[],
 };

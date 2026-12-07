@@ -178,7 +178,8 @@ impl Wassie {
             PlayerState::Idle if firing => (&self.stand[1], 0),
             PlayerState::Idle => (self.idle(frame), 0),
             PlayerState::Jump | PlayerState::Hover => pushed(&self.jump),
-            PlayerState::Fall => pushed(&self.fall),
+            // A Cannonball slam: only in Sol City, which the studio screen draws.
+            PlayerState::Fall | PlayerState::Pound => pushed(&self.fall),
         }
     }
 

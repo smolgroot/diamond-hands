@@ -8,3 +8,7 @@ exclude = ["game", "project"]
 # The harness emulates minutes of gameplay; an unoptimised emulator core makes that slow.
 [profile.dev.package.pecten]
 opt-level = 3
+# The reachability explorer (logic/tests/support/reach.rs) plays many millions of
+# frames of the rules.
+[profile.dev.package.diamond_hands_logic]
+opt-level = 2

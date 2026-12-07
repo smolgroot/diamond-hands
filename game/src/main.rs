@@ -20,6 +20,7 @@ mod render;
 mod save;
 mod sound;
 mod splash;
+mod world_map;
 
 use diamond_hands_logic::{Events, Game, Input, Scene};
 

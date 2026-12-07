@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "sol-neon-sign",
+  "image": "generated/sprites/sol-neon-sign.png",
+  "frame": {
+    "width": 32,
+    "height": 32
+  },
+  "anchor": {
+    "x": 16,
+    "y": 32
+  },
+  "animations": [
+    {
+      "name": "loop",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 50
+        },
+        {
+          "index": 1,
+          "duration": 6
+        },
+        {
+          "index": 0,
+          "duration": 40
+        },
+        {
+          "index": 2,
+          "duration": 5
+        },
+        {
+          "index": 3,
+          "duration": 30
+        },
+        {
+          "index": 2,
+          "duration": 5
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/sol-life.png"
+}

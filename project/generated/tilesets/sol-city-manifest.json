@@ -1,0 +1,3731 @@
+{
+ "about": "Sol City 2.0 (level 3): decor stamps appended under tiles 0-159 of each tileset. A stamp's tile at (row r, col c) is tile + r*16 + c (16 columns). Room cells store tile+1. 'blank' lists stamp cells that are fully transparent: leave them as they are in rooms. 'layer' is where a stamp is meant to go: 'Back wall' for surfaces and structures, 'Ground' for terrain-like pieces and for objects that stand in front of those surfaces (painting a see-through stamp over a wall on the same layer would cut a hole in it). An object with empty collision must not replace terrain or platform cells on Ground: paint it on Back wall there instead. 'collision' lists the tiles that are not empty (a cell's class comes from the frontmost tile that has one). 'repeat' stamps tile seamlessly in that direction. 'duplicates' maps a tile to an identical earlier tile with the same collision: a room builder should write the earlier one, to spend fewer of the 1024 background tiles. 'assemblies' are set pieces built from several stamps. Row 10 of each sheet holds palette swatches ('reserved'): never paint them. Made by tools/sol-city/draw-tiles.py.",
+ "block_layout": {
+  "note": "Tiles 0-159 keep the tilegen layout (8x5 blocks of 16 px). Block (col c, row r): TL=(2r)*16+2c, TR=TL+1, BL=TL+16, BR=TL+17.",
+  "rows": [
+   [
+    "tl",
+    "t",
+    "tr",
+    "pillar-top",
+    "inner-tl",
+    "inner-tr",
+    "single",
+    "t-alt"
+   ],
+   [
+    "l",
+    "c",
+    "r",
+    "pillar",
+    "inner-bl",
+    "inner-br",
+    "c-alt",
+    "c-alt2"
+   ],
+   [
+    "bl",
+    "b",
+    "br",
+    "pillar-bottom",
+    "platform-l",
+    "platform",
+    "platform-r",
+    "spikes"
+   ],
+   [
+    "tuft",
+    "flower",
+    "rock",
+    "torch",
+    "back",
+    "back-alt",
+    "window",
+    "back-shadow"
+   ],
+   [
+    "slope-up",
+    "slope-down",
+    "gentle-up-1",
+    "gentle-up-2",
+    "gentle-down-1",
+    "gentle-down-2",
+    "stalactite",
+    "vine"
+   ]
+  ],
+  "collision": "solid 0-71, 80-87, 145, 146, 150-153; oneway 72-77; hazard 78, 79, 94, 95; slope-up 129, 144; slope-down 130, 147; slope-up-low 134, 148; slope-up-high 135, 149; slope-down-high 136, 154; slope-down-low 137, 155"
+ },
+ "backgrounds": {
+  "sol-sky": {
+   "image": "generated/backgrounds/sol-sky.png",
+   "parallax": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  "sol-skyline": {
+   "image": "generated/backgrounds/sol-skyline.png",
+   "parallax": {
+    "x": 20,
+    "y": 0
+   }
+  },
+  "zoo-sky": {
+   "image": "generated/backgrounds/zoo-sky.png",
+   "parallax": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  "zoo-jungle-far": {
+   "image": "generated/backgrounds/zoo-jungle-far.png",
+   "parallax": {
+    "x": 25,
+    "y": 0
+   }
+  },
+  "sol-deco": {
+   "image": "generated/backgrounds/sol-deco.png",
+   "parallax": {
+    "x": 30,
+    "y": 0
+   }
+  },
+  "sol-aqua": {
+   "image": "generated/backgrounds/sol-aqua.png",
+   "parallax": {
+    "x": 30,
+    "y": 0
+   }
+  }
+ },
+ "assemblies": {
+  "park-entrance": {
+   "tileset": "sol-jungle",
+   "w": 16,
+   "h": 14,
+   "parts": [
+    {
+     "stamp": "gate-cap",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 0,
+     "y": 5
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 0,
+     "y": 6
+    },
+    {
+     "stamp": "gate-shaft-torch",
+     "x": 0,
+     "y": 7
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 0,
+     "y": 11
+    },
+    {
+     "stamp": "gate-base",
+     "x": 0,
+     "y": 12
+    },
+    {
+     "stamp": "gate-cap",
+     "x": 12,
+     "y": 0
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 12,
+     "y": 5
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 12,
+     "y": 6
+    },
+    {
+     "stamp": "gate-shaft-torch",
+     "x": 12,
+     "y": 7
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 12,
+     "y": 11
+    },
+    {
+     "stamp": "gate-base",
+     "x": 12,
+     "y": 12
+    },
+    {
+     "stamp": "sign-jurassic-zoo",
+     "x": 2,
+     "y": 3
+    }
+   ],
+   "notes": "bottom row on the floor (floor row f = y0 + 14). The opening, columns 4-11 rows 6-13, takes the two 32x64 park-gate leaves: side -1 at pixel x=(x0+6)*8, side 1 at x=(x0+10)*8 (frame centres), both feet y=f*8. All scenery: nothing in it collides."
+  },
+  "park-exit": {
+   "tileset": "sol-jungle",
+   "w": 10,
+   "h": 11,
+   "parts": [
+    {
+     "stamp": "gate-cap",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 0,
+     "y": 5
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 0,
+     "y": 6
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 0,
+     "y": 7
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 0,
+     "y": 8
+    },
+    {
+     "stamp": "gate-base",
+     "x": 0,
+     "y": 9
+    },
+    {
+     "stamp": "gate-cap",
+     "x": 6,
+     "y": 0
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 6,
+     "y": 5
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 6,
+     "y": 6
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 6,
+     "y": 7
+    },
+    {
+     "stamp": "gate-shaft",
+     "x": 6,
+     "y": 8
+    },
+    {
+     "stamp": "gate-base",
+     "x": 6,
+     "y": 9
+    },
+    {
+     "stamp": "palisade",
+     "x": 4,
+     "y": 0
+    },
+    {
+     "stamp": "palisade",
+     "x": 4,
+     "y": 2
+    },
+    {
+     "stamp": "sign-exit-gate",
+     "x": 2,
+     "y": 4
+    }
+   ],
+   "notes": "bottom row on the floor (floor row f = y0 + 11). The 16x32 power-gate stands in columns 4-5, rows 7-10: entity x = (x0+5)*8, y = f*8. The EXIT board (columns 2-7, rows 4-6) and the stockade above the gate (columns 4-5, rows 0-3) are solid; the room must carry the stockade or terrain on up to the ceiling so the gate cannot be flown over."
+  }
+ },
+ "tilesets": {
+  "sol-day": {
+   "image": "generated/tilesets/sol-day.png",
+   "columns": 16,
+   "tiles": 928,
+   "palettes": 10,
+   "nonblank_tiles": 864,
+   "distinct_tiles": 771,
+   "reserved": [
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169
+   ],
+   "base": "Miami by day: coral-stone ground under a pale sidewalk with a teal tile band (front: dark plum outline, saturated). back / back-alt (104-107,120-123) are peach stucco, window (108,109,124,125) a porthole in it, back-shadow the shade under eaves. platform (72-77) = one-way white deco ledge (the plank deck is the 'boardwalk' stamp). spikes = sea urchins (hazard). tuft = beach grass, flower = hibiscus, rock = beach rocks, torch = globe bollard, stalactite = pennants, vine = bougainvillea. wall-* stamps and signs go on Back wall. Suggested dimLevel 0 (the pastels are already pale).",
+   "stamps": [
+    {
+     "name": "sand-top",
+     "tile": 394,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": {
+      "solid": [
+       394,
+       395,
+       410,
+       411
+      ]
+     },
+     "repeat": "x",
+     "notes": "beach surface: row 0 is the walkable top"
+    },
+    {
+     "name": "sand-fill",
+     "tile": 542,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": {
+      "solid": [
+       542,
+       543,
+       558,
+       559
+      ]
+     },
+     "repeat": "xy",
+     "notes": "sand under the surface"
+    },
+    {
+     "name": "sand-left",
+     "tile": 271,
+     "w": 1,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": {
+      "solid": [
+       271,
+       287
+      ]
+     },
+     "repeat": "y",
+     "notes": "west end of a sand bank"
+    },
+    {
+     "name": "sand-right",
+     "tile": 303,
+     "w": 1,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": {
+      "solid": [
+       303,
+       319
+      ]
+     },
+     "repeat": "y",
+     "notes": "east end of a sand bank"
+    },
+    {
+     "name": "sand-slope-up",
+     "tile": 755,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": {
+      "slope-up": [
+       756,
+       771
+      ],
+      "solid": [
+       772
+      ]
+     },
+     "blank": [
+      755
+     ],
+     "notes": "dune slope (2x2) rising from the floor line of its bottom row"
+    },
+    {
+     "name": "sand-slope-down",
+     "tile": 757,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": {
+      "slope-down": [
+       757,
+       774
+      ],
+      "solid": [
+       773
+      ]
+     },
+     "blank": [
+      758
+     ],
+     "notes": "dune slope (2x2) rising from the floor line of its bottom row"
+    },
+    {
+     "name": "sandcastle",
+     "tile": 237,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": "empty",
+     "notes": "sandcastle, bottom on the floor"
+    },
+    {
+     "name": "starfish",
+     "tile": 428,
+     "w": 1,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": "empty",
+     "notes": "starfish lying on the floor"
+    },
+    {
+     "name": "shell",
+     "tile": 463,
+     "w": 1,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": "empty",
+     "notes": "shell lying on the floor"
+    },
+    {
+     "name": "water",
+     "tile": 759,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": {
+      "hazard": [
+       759,
+       760,
+       775,
+       776
+      ]
+     },
+     "repeat": "x",
+     "notes": "sea surface: hazard (deadly), repeats sideways"
+    },
+    {
+     "name": "water-deep",
+     "tile": 761,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sand",
+     "collision": {
+      "hazard": [
+       761,
+       762,
+       777,
+       778
+      ]
+     },
+     "repeat": "xy",
+     "notes": "water under the surface: hazard, repeats both ways"
+    },
+    {
+     "name": "boardwalk",
+     "tile": 426,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": {
+      "oneway": [
+       426,
+       427
+      ]
+     },
+     "repeat": "x",
+     "notes": "plank deck one tile thick (one-way), repeats sideways"
+    },
+    {
+     "name": "pier-post",
+     "tile": 763,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "wood",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "barnacled pile under decks and in water; stack downwards"
+    },
+    {
+     "name": "pier-rope",
+     "tile": 765,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "post and rope rail, bottom on the deck"
+    },
+    {
+     "name": "buoy",
+     "tile": 784,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "buoy: its bottom row on the water's surface row"
+    },
+    {
+     "name": "life-ring",
+     "tile": 786,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "life ring on a wall or rail"
+    },
+    {
+     "name": "sailboat",
+     "tile": 267,
+     "w": 4,
+     "h": 4,
+     "layer": "Back wall",
+     "palette": "wood",
+     "collision": "empty",
+     "blank": [
+      267,
+      270
+     ],
+     "notes": "moored yacht, hull on the water's surface row"
+    },
+    {
+     "name": "wall-pink",
+     "tile": 788,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "facade",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "pink stucco, plain"
+    },
+    {
+     "name": "wall-pink-window",
+     "tile": 790,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "facade",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "deco window in the pink facade"
+    },
+    {
+     "name": "wall-pink-band",
+     "tile": 461,
+     "w": 2,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "facade",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "speed stripes between floors"
+    },
+    {
+     "name": "wall-pink-crown",
+     "tile": 792,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "facade",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "stepped deco parapet capping a facade (bottom row = top floor line)"
+    },
+    {
+     "name": "wall-mint",
+     "tile": 794,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "facade",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "mint stucco, plain"
+    },
+    {
+     "name": "wall-mint-window",
+     "tile": 796,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "facade",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "deco window in the mint facade"
+    },
+    {
+     "name": "wall-mint-band",
+     "tile": 891,
+     "w": 2,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "facade",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "speed stripes between floors"
+    },
+    {
+     "name": "wall-mint-crown",
+     "tile": 798,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "facade",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "stepped deco parapet capping a facade (bottom row = top floor line)"
+    },
+    {
+     "name": "wall-lav",
+     "tile": 816,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "stucco",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "lav stucco, plain"
+    },
+    {
+     "name": "wall-lav-window",
+     "tile": 818,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "stucco",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "deco window in the lav facade"
+    },
+    {
+     "name": "wall-lav-band",
+     "tile": 893,
+     "w": 2,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "stucco",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "speed stripes between floors"
+    },
+    {
+     "name": "wall-lav-crown",
+     "tile": 820,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "stucco",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "stepped deco parapet capping a facade (bottom row = top floor line)"
+    },
+    {
+     "name": "wall-peach",
+     "tile": 822,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "stucco",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "peach stucco, plain"
+    },
+    {
+     "name": "wall-peach-window",
+     "tile": 824,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "stucco",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "deco window in the peach facade"
+    },
+    {
+     "name": "wall-peach-band",
+     "tile": 907,
+     "w": 2,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "stucco",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "speed stripes between floors"
+    },
+    {
+     "name": "wall-peach-crown",
+     "tile": 826,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "stucco",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "stepped deco parapet capping a facade (bottom row = top floor line)"
+    },
+    {
+     "name": "wall-pink-porthole",
+     "tile": 828,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "facade",
+     "collision": "empty",
+     "notes": "porthole window"
+    },
+    {
+     "name": "wall-pink-pilaster",
+     "tile": 671,
+     "w": 1,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "facade",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "fluted pilaster: a facade's edge"
+    },
+    {
+     "name": "wall-lav-pilaster",
+     "tile": 767,
+     "w": 1,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "stucco",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "fluted pilaster: a facade's edge"
+    },
+    {
+     "name": "ledge-pink",
+     "tile": 909,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "facade",
+     "collision": {
+      "oneway": [
+       909,
+       910
+      ]
+     },
+     "repeat": "x",
+     "notes": "cornice ledge: one-way, repeats sideways"
+    },
+    {
+     "name": "parapet-pink",
+     "tile": 912,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "facade",
+     "collision": {
+      "solid": [
+       912,
+       913
+      ]
+     },
+     "repeat": "x",
+     "notes": "solid roof edge one tile thick, repeats sideways"
+    },
+    {
+     "name": "ledge-mint",
+     "tile": 914,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "facade",
+     "collision": {
+      "oneway": [
+       914,
+       915
+      ]
+     },
+     "repeat": "x",
+     "notes": "cornice ledge: one-way, repeats sideways"
+    },
+    {
+     "name": "parapet-mint",
+     "tile": 916,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "facade",
+     "collision": {
+      "solid": [
+       916,
+       917
+      ]
+     },
+     "repeat": "x",
+     "notes": "solid roof edge one tile thick, repeats sideways"
+    },
+    {
+     "name": "balcony",
+     "tile": 830,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "facade",
+     "collision": {
+      "oneway": [
+       830,
+       831
+      ]
+     },
+     "repeat": "x",
+     "notes": "balcony slab: one-way top row, bracket below"
+    },
+    {
+     "name": "railing",
+     "tile": 848,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "facade",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "white porthole rail: bottom on a balcony or roof"
+    },
+    {
+     "name": "awning-pink",
+     "tile": 850,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "plant",
+     "collision": {
+      "oneway": [
+       850,
+       851
+      ]
+     },
+     "repeat": "x",
+     "notes": "striped awning: one-way top row, scalloped fringe below"
+    },
+    {
+     "name": "awning-teal",
+     "tile": 852,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": {
+      "oneway": [
+       852,
+       853
+      ]
+     },
+     "repeat": "x",
+     "notes": "striped awning: one-way top row, scalloped fringe below"
+    },
+    {
+     "name": "awning-yellow",
+     "tile": 854,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": {
+      "oneway": [
+       854,
+       855
+      ]
+     },
+     "repeat": "x",
+     "notes": "striped awning: one-way top row, scalloped fringe below"
+    },
+    {
+     "name": "neon-trim-pink",
+     "tile": 918,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "neon tube along a facade"
+    },
+    {
+     "name": "doorway-deco",
+     "tile": 572,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "crown over a door (4x2): the 16x32 door sprite stands in columns 1-2 right below it (door entity x = stamp x*8+16, feet y = (stamp y+6)*8)"
+    },
+    {
+     "name": "doorway-glass",
+     "tile": 604,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "crown over a door (4x2): the 16x32 door sprite stands in columns 1-2 right below it (door entity x = stamp x*8+16, feet y = (stamp y+6)*8)"
+    },
+    {
+     "name": "doorway-club",
+     "tile": 688,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "crown over a door (4x2): the 16x32 door sprite stands in columns 1-2 right below it (door entity x = stamp x*8+16, feet y = (stamp y+6)*8)"
+    },
+    {
+     "name": "doorway-metal",
+     "tile": 692,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "alley",
+     "collision": "empty",
+     "notes": "crown over a door (4x2): the 16x32 door sprite stands in columns 1-2 right below it (door entity x = stamp x*8+16, feet y = (stamp y+6)*8)"
+    },
+    {
+     "name": "sign-hotel",
+     "tile": 560,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "HOTEL neon marquee"
+    },
+    {
+     "name": "sign-solana-sands",
+     "tile": 432,
+     "w": 13,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "SOLANA SANDS neon marquee"
+    },
+    {
+     "name": "sign-cafe",
+     "tile": 630,
+     "w": 5,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "CAFE neon marquee"
+    },
+    {
+     "name": "sign-tacos",
+     "tile": 473,
+     "w": 7,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "TACOS neon marquee"
+    },
+    {
+     "name": "sign-arcade",
+     "tile": 496,
+     "w": 8,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "ARCADE neon marquee"
+    },
+    {
+     "name": "sign-club",
+     "tile": 635,
+     "w": 5,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "CLUB neon marquee"
+    },
+    {
+     "name": "sign-wagmi",
+     "tile": 528,
+     "w": 7,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "WAGMI neon marquee"
+    },
+    {
+     "name": "sign-gm",
+     "tile": 656,
+     "w": 5,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "GM neon marquee"
+    },
+    {
+     "name": "sign-beach",
+     "tile": 535,
+     "w": 7,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "'BEACH' arrow board (hang it, or put sign-post under it)"
+    },
+    {
+     "name": "sign-zoo",
+     "tile": 661,
+     "w": 5,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "'ZOO' arrow board (hang it, or put sign-post under it)"
+    },
+    {
+     "name": "sign-marina",
+     "tile": 504,
+     "w": 8,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "'MARINA' arrow board (hang it, or put sign-post under it)"
+    },
+    {
+     "name": "sign-post",
+     "tile": 920,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "short post under a board; stack downwards"
+    },
+    {
+     "name": "palm-tall",
+     "tile": 176,
+     "w": 6,
+     "h": 9,
+     "layer": "Ground",
+     "palette": "plant",
+     "collision": "empty",
+     "blank": [
+      176,
+      177,
+      178,
+      180,
+      181,
+      240,
+      256,
+      259,
+      260,
+      261,
+      272,
+      275,
+      276,
+      277,
+      288,
+      291,
+      292,
+      293,
+      304,
+      307,
+      308,
+      309
+     ],
+     "notes": "tall leaning palm, foot at pixel x 18 of its bottom row"
+    },
+    {
+     "name": "palm-short",
+     "tile": 182,
+     "w": 5,
+     "h": 5,
+     "layer": "Ground",
+     "palette": "plant",
+     "collision": "empty",
+     "blank": [
+      246,
+      247,
+      250
+     ],
+     "notes": "short palm, foot at pixel x 22 of its bottom row"
+    },
+    {
+     "name": "hedge",
+     "tile": 856,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "plant",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "flowering hedge, bottom on the floor"
+    },
+    {
+     "name": "planter",
+     "tile": 429,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "plant",
+     "collision": "empty",
+     "notes": "street planter with hibiscus, bottom on the floor"
+    },
+    {
+     "name": "umbrella-pink",
+     "tile": 189,
+     "w": 3,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "plant",
+     "collision": "empty",
+     "blank": [
+      221,
+      223
+     ],
+     "notes": "beach umbrella, bottom on the floor"
+    },
+    {
+     "name": "lounger",
+     "tile": 724,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": "empty",
+     "notes": "sun lounger, bottom on the floor"
+    },
+    {
+     "name": "surfboard",
+     "tile": 392,
+     "w": 2,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "plant",
+     "collision": "empty",
+     "notes": "surfboard stuck upright, bottom on the floor"
+    },
+    {
+     "name": "cabana",
+     "tile": 320,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": "empty",
+     "notes": "striped beach tent with an open front (the chrome safe goes inside), bottom on the floor"
+    },
+    {
+     "name": "lifeguard-hut",
+     "tile": 262,
+     "w": 5,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "lifeguard tower's hut: bottom row just above its boardwalk deck"
+    },
+    {
+     "name": "lifeguard-legs",
+     "tile": 666,
+     "w": 5,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "wood",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "tower stilts and ladder under the deck: stack downwards"
+    },
+    {
+     "name": "bench",
+     "tile": 727,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": "empty",
+     "notes": "bench, bottom on the floor"
+    },
+    {
+     "name": "lamp-post",
+     "tile": 187,
+     "w": 2,
+     "h": 5,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "deco lamp post, bottom on the floor"
+    },
+    {
+     "name": "cafe-table",
+     "tile": 332,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "parasol table with two chairs, bottom on the floor"
+    },
+    {
+     "name": "taco-stand",
+     "tile": 324,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": "empty",
+     "notes": "taco stand, bottom on the floor"
+    },
+    {
+     "name": "fountain",
+     "tile": 384,
+     "w": 5,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "blank": [
+      384,
+      388
+     ],
+     "notes": "plaza fountain, bottom on the floor"
+    },
+    {
+     "name": "car-pink",
+     "tile": 566,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "parked convertible, wheels on the floor"
+    },
+    {
+     "name": "car-teal",
+     "tile": 592,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "parked convertible, wheels on the floor"
+    },
+    {
+     "name": "container",
+     "tile": 380,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": {
+      "solid": [
+       380,
+       381,
+       382,
+       383,
+       396,
+       397,
+       398,
+       399,
+       412,
+       413,
+       414,
+       415
+      ]
+     },
+     "notes": "red shipping container 'SOL': solid, climbable"
+    },
+    {
+     "name": "crane-lattice",
+     "tile": 858,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "metal",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "crane mast, stack downwards"
+    },
+    {
+     "name": "crane-arm",
+     "tile": 860,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": {
+      "oneway": [
+       860,
+       861
+      ]
+     },
+     "repeat": "x",
+     "notes": "crane jib: one-way top, repeats sideways"
+    },
+    {
+     "name": "crane-cab",
+     "tile": 730,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "crane cabin on the mast"
+    },
+    {
+     "name": "crane-hook",
+     "tile": 862,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "hook hanging under the jib"
+    },
+    {
+     "name": "wormhole-wall",
+     "tile": 880,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "worm",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "Wormhole tower cladding"
+    },
+    {
+     "name": "wormhole-window",
+     "tile": 882,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "worm",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "Wormhole tower window"
+    },
+    {
+     "name": "wormhole-stripe",
+     "tile": 922,
+     "w": 2,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "worm",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "neon band across the tower"
+    },
+    {
+     "name": "wormhole-ledge",
+     "tile": 924,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "worm",
+     "collision": {
+      "oneway": [
+       924,
+       925
+      ]
+     },
+     "repeat": "x",
+     "notes": "neon ledge: one-way"
+    },
+    {
+     "name": "wormhole-ring",
+     "tile": 328,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "worm",
+     "collision": "empty",
+     "notes": "the great neon ring emblem (opaque, among wormhole-wall)"
+    },
+    {
+     "name": "sign-wormhole",
+     "tile": 464,
+     "w": 9,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "worm",
+     "collision": "empty",
+     "notes": "WORMHOLE neon"
+    },
+    {
+     "name": "wormhole-crown",
+     "tile": 598,
+     "w": 6,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "worm",
+     "collision": "empty",
+     "blank": [
+      598,
+      603
+     ],
+     "notes": "tower-top fins and orb: bottom on the roof line"
+    },
+    {
+     "name": "brick-wall",
+     "tile": 884,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "alley",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "alley brickwork"
+    },
+    {
+     "name": "brick-window",
+     "tile": 886,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "alley",
+     "collision": "empty",
+     "notes": "barred window in the brick"
+    },
+    {
+     "name": "ac-unit",
+     "tile": 733,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "alley",
+     "collision": {
+      "oneway": [
+       733,
+       734,
+       735
+      ]
+     },
+     "notes": "air conditioner: one-way lid (a step)"
+    },
+    {
+     "name": "pipe-v",
+     "tile": 890,
+     "w": 1,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "alley",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "drain pipe, stack downwards"
+    },
+    {
+     "name": "laundry",
+     "tile": 624,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "alley",
+     "collision": "empty",
+     "notes": "washing line across the alley"
+    },
+    {
+     "name": "dumpster",
+     "tile": 696,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "alley",
+     "collision": {
+      "solid": [
+       696,
+       697,
+       698,
+       699,
+       712,
+       713,
+       714,
+       715
+      ]
+     },
+     "notes": "dumpster: solid, a step up"
+    },
+    {
+     "name": "fire-escape",
+     "tile": 700,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "alley",
+     "collision": {
+      "oneway": [
+       716,
+       717,
+       718,
+       719
+      ]
+     },
+     "repeat": "x",
+     "notes": "iron landing: row 1 is the one-way floor, the rail above it"
+    },
+    {
+     "name": "fire-ladder",
+     "tile": 888,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "alley",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "fire ladder (decor only), stack downwards"
+    },
+    {
+     "name": "graffiti-gm",
+     "tile": 752,
+     "w": 3,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "alley",
+     "collision": "empty",
+     "notes": "sprayed GM (opaque, on brick-wall)"
+    },
+    {
+     "name": "water-tank",
+     "tile": 389,
+     "w": 3,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "rooftop water tank, bottom on the roof"
+    },
+    {
+     "name": "skylight",
+     "tile": 720,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "metal",
+     "collision": "empty",
+     "notes": "glass skylight, bottom on the roof"
+    }
+   ],
+   "duplicates": {
+    "3": 1,
+    "4": 2,
+    "6": 0,
+    "7": 5,
+    "12": 0,
+    "13": 5,
+    "14": 2,
+    "19": 17,
+    "20": 18,
+    "22": 16,
+    "23": 21,
+    "26": 24,
+    "27": 25,
+    "30": 18,
+    "31": 17,
+    "33": 9,
+    "34": 10,
+    "35": 9,
+    "36": 10,
+    "38": 32,
+    "39": 37,
+    "40": 10,
+    "41": 9,
+    "42": 10,
+    "43": 9,
+    "44": 10,
+    "46": 10,
+    "47": 9,
+    "49": 25,
+    "50": 24,
+    "51": 25,
+    "52": 24,
+    "54": 48,
+    "55": 53,
+    "57": 25,
+    "58": 24,
+    "60": 24,
+    "61": 25,
+    "64": 32,
+    "65": 9,
+    "66": 10,
+    "67": 9,
+    "68": 10,
+    "69": 37,
+    "70": 32,
+    "71": 37,
+    "79": 78,
+    "83": 81,
+    "84": 82,
+    "86": 80,
+    "87": 85,
+    "94": 78,
+    "95": 78,
+    "144": 129,
+    "147": 130,
+    "148": 134,
+    "149": 135,
+    "154": 136,
+    "155": 137,
+    "462": 461,
+    "558": 410,
+    "559": 411,
+    "585": 584,
+    "606": 605,
+    "611": 610,
+    "622": 621,
+    "682": 666,
+    "686": 670,
+    "687": 671,
+    "718": 717,
+    "726": 695,
+    "774": 757,
+    "783": 767,
+    "831": 830,
+    "851": 850,
+    "853": 852,
+    "855": 854,
+    "867": 866,
+    "869": 868,
+    "871": 870,
+    "892": 891,
+    "894": 893,
+    "900": 884,
+    "901": 885,
+    "904": 888,
+    "905": 889,
+    "908": 907,
+    "910": 909,
+    "913": 912,
+    "915": 914,
+    "917": 916,
+    "923": 922,
+    "925": 924
+   }
+  },
+  "sol-jungle": {
+   "image": "generated/tilesets/sol-jungle.png",
+   "columns": 16,
+   "tiles": 896,
+   "palettes": 9,
+   "nonblank_tiles": 835,
+   "distinct_tiles": 746,
+   "reserved": [
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169
+   ],
+   "base": "Jurassic park: stony soil under thick grass with a ragged fringe. back / back-alt are a shaded leaf wall, window a stone mask in the leaves, back-shadow darker leaves. platform = one-way lashed-log deck. spikes = bone thorns (hazard). tuft = fern blades, flower = bird of paradise, rock = mossy boulder, torch = tiki torch, stalactite = roots, vine = lianas. Suggested dimLevel 0-1.",
+   "stamps": [
+    {
+     "name": "gate-cap",
+     "tile": 184,
+     "w": 4,
+     "h": 5,
+     "layer": "Back wall",
+     "palette": "stone",
+     "collision": "empty",
+     "notes": "head of a great gate pillar: blazing brazier on a carved capital (top of every pillar)"
+    },
+    {
+     "name": "gate-shaft",
+     "tile": 872,
+     "w": 4,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "wood",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "pillar logs, one tile: stack to any height"
+    },
+    {
+     "name": "gate-shaft-torch",
+     "tile": 389,
+     "w": 4,
+     "h": 4,
+     "layer": "Back wall",
+     "palette": "fire",
+     "collision": "empty",
+     "notes": "pillar logs with a flaming iron sconce and a band"
+    },
+    {
+     "name": "gate-base",
+     "tile": 780,
+     "w": 4,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "stone",
+     "collision": "empty",
+     "notes": "pillar's stone plinth, bottom on the floor"
+    },
+    {
+     "name": "sign-jurassic-zoo",
+     "tile": 450,
+     "w": 12,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "the great JURASSIC ZOO board: across two pillars"
+    },
+    {
+     "name": "sign-exit-gate",
+     "tile": 544,
+     "w": 6,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": {
+      "solid": [
+       544,
+       545,
+       546,
+       547,
+       548,
+       549,
+       560,
+       561,
+       562,
+       563,
+       564,
+       565,
+       576,
+       577,
+       578,
+       579,
+       580,
+       581
+      ]
+     },
+     "notes": "poster EXIT board, the lintel over the exit gate: solid"
+    },
+    {
+     "name": "palisade",
+     "tile": 512,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": {
+      "solid": [
+       512,
+       513,
+       528,
+       529
+      ]
+     },
+     "repeat": "xy",
+     "notes": "log stockade: solid, repeats both ways (wall above a gate, paddock walls)"
+    },
+    {
+     "name": "palisade-back",
+     "tile": 606,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "wood",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "the same stockade as scenery"
+    },
+    {
+     "name": "palisade-top",
+     "tile": 832,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "wood",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "stake points crowning a stockade"
+    },
+    {
+     "name": "timber-beam",
+     "tile": 834,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": {
+      "solid": [
+       834,
+       835,
+       850,
+       851
+      ]
+     },
+     "repeat": "x",
+     "notes": "heavy lintel beam with an iron strap: solid"
+    },
+    {
+     "name": "beam-back",
+     "tile": 836,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "wood",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "the same beam as scenery (over the park entrance)"
+    },
+    {
+     "name": "torch-sconce",
+     "tile": 278,
+     "w": 2,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "fire",
+     "collision": "empty",
+     "notes": "wall torch with a painted flame"
+    },
+    {
+     "name": "fire-bowl",
+     "tile": 509,
+     "w": 3,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "fire",
+     "collision": "empty",
+     "notes": "standing brazier ablaze, bottom on the floor"
+    },
+    {
+     "name": "sign-danger",
+     "tile": 498,
+     "w": 11,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "DANGER 10000 VOLTS plate"
+    },
+    {
+     "name": "sign-volts",
+     "tile": 838,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "high-voltage triangle"
+    },
+    {
+     "name": "sign-paddock",
+     "tile": 713,
+     "w": 7,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "'PADDOCK' park board (hang it, or put sign-post under it)"
+    },
+    {
+     "name": "sign-raptors",
+     "tile": 704,
+     "w": 9,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "'RAPTORS' park board (hang it, or put sign-post under it)"
+    },
+    {
+     "name": "sign-rex",
+     "tile": 768,
+     "w": 7,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "'T-REX' park board (hang it, or put sign-post under it)"
+    },
+    {
+     "name": "sign-marina",
+     "tile": 736,
+     "w": 8,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "'MARINA' park board (hang it, or put sign-post under it)"
+    },
+    {
+     "name": "sign-ocean-dr",
+     "tile": 643,
+     "w": 10,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "'OCEAN DR' park board (hang it, or put sign-post under it)"
+    },
+    {
+     "name": "sign-service",
+     "tile": 744,
+     "w": 8,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "'SERVICE' park board (hang it, or put sign-post under it)"
+    },
+    {
+     "name": "sign-post",
+     "tile": 638,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "log post under a board; stack downwards"
+    },
+    {
+     "name": "sign-magic-eden",
+     "tile": 675,
+     "w": 10,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "MAGIC EDEN board"
+    },
+    {
+     "name": "info-board",
+     "tile": 556,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "park map on posts, bottom on the floor"
+    },
+    {
+     "name": "fence-pylon",
+     "tile": 182,
+     "w": 2,
+     "h": 6,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "notes": "electric fence pylon, bottom on the floor"
+    },
+    {
+     "name": "fence-wire",
+     "tile": 462,
+     "w": 2,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "live wires between pylons: its row 0 level with the pylon's row 1"
+    },
+    {
+     "name": "hazard-stripes",
+     "tile": 688,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "sign",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "warning stripe strip"
+    },
+    {
+     "name": "fern-big",
+     "tile": 320,
+     "w": 6,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "blank": [
+      320,
+      325
+     ],
+     "notes": "giant fern, bottom on the floor"
+    },
+    {
+     "name": "fern-small",
+     "tile": 653,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "notes": "fern, bottom on the floor"
+    },
+    {
+     "name": "broadleaf",
+     "tile": 326,
+     "w": 5,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "notes": "elephant-ear clump, bottom on the floor"
+    },
+    {
+     "name": "monstera",
+     "tile": 640,
+     "w": 3,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "notes": "split-leaf plant, bottom on the floor"
+    },
+    {
+     "name": "heliconia",
+     "tile": 397,
+     "w": 3,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "blank": [
+      399
+     ],
+     "notes": "red heliconia, bottom on the floor"
+    },
+    {
+     "name": "cycad",
+     "tile": 331,
+     "w": 5,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "notes": "prehistoric cycad, bottom on the floor"
+    },
+    {
+     "name": "jungle-palm",
+     "tile": 176,
+     "w": 6,
+     "h": 9,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "blank": [
+      243,
+      256,
+      259,
+      260,
+      261,
+      272,
+      273,
+      276,
+      277,
+      288,
+      289,
+      292,
+      293,
+      304,
+      305,
+      309
+     ],
+     "notes": "tall jungle palm, foot at pixel x 28 of its bottom row"
+    },
+    {
+     "name": "tree-trunk",
+     "tile": 800,
+     "w": 4,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "leaf",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "rainforest trunk wound with a vine, stack downwards"
+    },
+    {
+     "name": "canopy",
+     "tile": 550,
+     "w": 6,
+     "h": 3,
+     "layer": "Back wall",
+     "palette": "back",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "treetop mass behind walkways and along the room's top"
+    },
+    {
+     "name": "canopy-fringe",
+     "tile": 804,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "leaves hanging from above"
+    },
+    {
+     "name": "vine-hang",
+     "tile": 448,
+     "w": 2,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "notes": "hanging vines, top against a ceiling or deck"
+    },
+    {
+     "name": "liana",
+     "tile": 808,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "looping vine swag with a bloom"
+    },
+    {
+     "name": "bush",
+     "tile": 840,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "leaf",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "low bush, bottom on the floor"
+    },
+    {
+     "name": "canopy-deck",
+     "tile": 842,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "earth",
+     "collision": {
+      "oneway": [
+       842,
+       843
+      ]
+     },
+     "repeat": "x",
+     "notes": "tree walkway: one-way top row, leaves below"
+    },
+    {
+     "name": "log-walkway",
+     "tile": 876,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": {
+      "oneway": [
+       876,
+       877
+      ]
+     },
+     "repeat": "x",
+     "notes": "log walkway one tile thick: one-way"
+    },
+    {
+     "name": "rope-rail",
+     "tile": 844,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "rope hand rail: bottom on a walkway"
+    },
+    {
+     "name": "walk-post",
+     "tile": 846,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "wood",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "pole under walkways, stack downwards"
+    },
+    {
+     "name": "watch-hut",
+     "tile": 384,
+     "w": 5,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": "empty",
+     "notes": "ranger lookout: bottom row just above its log-walkway"
+    },
+    {
+     "name": "watch-legs",
+     "tile": 775,
+     "w": 5,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "wood",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "lookout stilts, stack downwards"
+    },
+    {
+     "name": "ticket-booth",
+     "tile": 188,
+     "w": 4,
+     "h": 5,
+     "layer": "Ground",
+     "palette": "wood",
+     "collision": "empty",
+     "notes": "ticket booth, bottom on the floor"
+    },
+    {
+     "name": "amber",
+     "tile": 864,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "amber",
+     "collision": {
+      "solid": [
+       864,
+       865,
+       880,
+       881
+      ]
+     },
+     "notes": "amber block with an insect: solid"
+    },
+    {
+     "name": "amber-big",
+     "tile": 393,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "amber",
+     "collision": {
+      "solid": [
+       393,
+       394,
+       395,
+       396,
+       409,
+       410,
+       411,
+       412,
+       425,
+       426,
+       427,
+       428,
+       441,
+       442,
+       443,
+       444
+      ]
+     },
+     "notes": "great amber slab with a mosquito: solid"
+    },
+    {
+     "name": "ribcage",
+     "tile": 592,
+     "w": 6,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "amber",
+     "collision": "empty",
+     "blank": [
+      629
+     ],
+     "notes": "fossil ribcage, bottom on the floor"
+    },
+    {
+     "name": "dino-skull",
+     "tile": 598,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "amber",
+     "collision": "empty",
+     "notes": "dino skull, bottom on the floor"
+    },
+    {
+     "name": "footprint",
+     "tile": 878,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "amber",
+     "collision": "empty",
+     "notes": "three-toed track (on a back wall or soil face)"
+    },
+    {
+     "name": "fossil-wall",
+     "tile": 602,
+     "w": 4,
+     "h": 3,
+     "layer": "Back wall",
+     "palette": "stone",
+     "collision": "empty",
+     "notes": "ammonite slab for rock faces"
+    },
+    {
+     "name": "egg-nest",
+     "tile": 685,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "amber",
+     "collision": "empty",
+     "notes": "nest of eggs, bottom on the floor"
+    },
+    {
+     "name": "rock-big",
+     "tile": 812,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "stone",
+     "collision": "empty",
+     "notes": "mossy boulder, bottom on the floor"
+    },
+    {
+     "name": "jeep-wreck",
+     "tile": 264,
+     "w": 7,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "jeep",
+     "collision": "empty",
+     "blank": [
+      264,
+      269,
+      270,
+      286
+     ],
+     "notes": "wrecked tour jeep, bottom on the floor"
+    },
+    {
+     "name": "water",
+     "tile": 866,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "water",
+     "collision": {
+      "hazard": [
+       866,
+       867,
+       882,
+       883
+      ]
+     },
+     "repeat": "x",
+     "notes": "swamp water surface: hazard, repeats sideways"
+    },
+    {
+     "name": "water-deep",
+     "tile": 868,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "water",
+     "collision": {
+      "hazard": [
+       868,
+       869,
+       884,
+       885
+      ]
+     },
+     "repeat": "xy",
+     "notes": "water under the surface: hazard"
+    },
+    {
+     "name": "waterfall",
+     "tile": 870,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "water",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "waterfall (scenery), repeats both ways"
+    }
+   ],
+   "duplicates": {
+    "3": 1,
+    "4": 2,
+    "6": 0,
+    "7": 5,
+    "12": 0,
+    "13": 5,
+    "14": 2,
+    "19": 17,
+    "20": 18,
+    "22": 16,
+    "23": 21,
+    "24": 18,
+    "25": 17,
+    "26": 18,
+    "27": 17,
+    "30": 18,
+    "31": 17,
+    "33": 9,
+    "34": 10,
+    "35": 9,
+    "36": 10,
+    "38": 32,
+    "39": 37,
+    "40": 10,
+    "41": 9,
+    "42": 10,
+    "43": 9,
+    "45": 9,
+    "46": 10,
+    "48": 16,
+    "49": 17,
+    "50": 18,
+    "51": 17,
+    "52": 18,
+    "53": 21,
+    "54": 16,
+    "55": 21,
+    "57": 17,
+    "58": 18,
+    "60": 18,
+    "62": 18,
+    "63": 17,
+    "64": 32,
+    "65": 9,
+    "66": 10,
+    "67": 9,
+    "68": 10,
+    "69": 37,
+    "70": 32,
+    "71": 37,
+    "75": 74,
+    "79": 78,
+    "80": 28,
+    "83": 81,
+    "84": 82,
+    "86": 28,
+    "87": 85,
+    "94": 78,
+    "95": 78,
+    "107": 105,
+    "122": 120,
+    "148": 134,
+    "149": 135,
+    "154": 136,
+    "155": 137,
+    "214": 198,
+    "215": 199,
+    "230": 198,
+    "231": 199,
+    "454": 453,
+    "479": 478,
+    "488": 487,
+    "494": 478,
+    "513": 512,
+    "529": 528,
+    "590": 589,
+    "592": 329,
+    "607": 606,
+    "623": 622,
+    "625": 624,
+    "626": 624,
+    "627": 624,
+    "689": 688,
+    "791": 775,
+    "795": 779,
+    "875": 392,
+    "877": 876,
+    "886": 871,
+    "887": 870
+   }
+  },
+  "sol-interior": {
+   "image": "generated/tilesets/sol-interior.png",
+   "columns": 16,
+   "tiles": 1008,
+   "palettes": 10,
+   "nonblank_tiles": 955,
+   "distinct_tiles": 844,
+   "reserved": [
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169
+   ],
+   "base": "Bright interiors: violet glazed tiles under cream marble with a brass nosing. back / back-alt are pale lilac panels, window a porthole of sea, back-shadow the shade under a ceiling; leave Back wall cells empty to show the sol-aqua or sol-deco picture. platform = one-way marble shelf. spikes = steel (hazard). tuft = potted sprig, flower = brass stanchion, rock = steel vent box, torch = wall lamp, stalactite = hanging lamp, vine = chain. Suggested dimLevel 0.",
+   "stamps": [
+    {
+     "name": "ledge-gold",
+     "tile": 971,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "tile",
+     "collision": {
+      "oneway": [
+       971,
+       972
+      ]
+     },
+     "repeat": "x",
+     "notes": "marble and brass shelf one tile thick: one-way"
+    },
+    {
+     "name": "panel-lilac",
+     "tile": 400,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "panel",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "pale lilac panelling"
+    },
+    {
+     "name": "dado-lilac",
+     "tile": 973,
+     "w": 2,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "panel",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "lilac moulding rail"
+    },
+    {
+     "name": "panel-pink",
+     "tile": 654,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "panel",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "pale pink panelling"
+    },
+    {
+     "name": "dado-pink",
+     "tile": 984,
+     "w": 2,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "panel",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "pink moulding rail"
+    },
+    {
+     "name": "panel-teal",
+     "tile": 750,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "panel",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "pale teal panelling"
+    },
+    {
+     "name": "dado-teal",
+     "tile": 986,
+     "w": 2,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "panel",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "teal moulding rail"
+    },
+    {
+     "name": "panel-pink-fan",
+     "tile": 873,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "panel",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "pink panel with a deco fan"
+    },
+    {
+     "name": "clubwall",
+     "tile": 875,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "clubwall",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "deep purple wall (club, arcade, lab)"
+    },
+    {
+     "name": "clubwall-diamond",
+     "tile": 877,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "clubwall",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "purple wall with a diamond"
+    },
+    {
+     "name": "clubwall-dots",
+     "tile": 896,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "clubwall",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "purple wall flecked with lights"
+    },
+    {
+     "name": "tech-wall",
+     "tile": 898,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "tech",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "Wormhole lab panelling"
+    },
+    {
+     "name": "tech-wall-circuit",
+     "tile": 900,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "tech",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "lab panel with circuitry"
+    },
+    {
+     "name": "doorway-deco",
+     "tile": 684,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "notes": "crown over a door (4x2): the 16x32 door sprite stands in columns 1-2 right below it (door entity x = stamp x*8+16, feet y = (stamp y+6)*8)"
+    },
+    {
+     "name": "doorway-club",
+     "tile": 746,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "crown over a door (4x2): the 16x32 door sprite stands in columns 1-2 right below it (door entity x = stamp x*8+16, feet y = (stamp y+6)*8)"
+    },
+    {
+     "name": "doorway-glass",
+     "tile": 768,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "aqua",
+     "collision": "empty",
+     "notes": "crown over a door (4x2): the 16x32 door sprite stands in columns 1-2 right below it (door entity x = stamp x*8+16, feet y = (stamp y+6)*8)"
+    },
+    {
+     "name": "doorway-metal",
+     "tile": 772,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "aqua",
+     "collision": "empty",
+     "notes": "crown over a door (4x2): the 16x32 door sprite stands in columns 1-2 right below it (door entity x = stamp x*8+16, feet y = (stamp y+6)*8)"
+    },
+    {
+     "name": "doorway-pipe",
+     "tile": 776,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "coral",
+     "collision": "empty",
+     "notes": "crown over a door (4x2): the 16x32 door sprite stands in columns 1-2 right below it (door entity x = stamp x*8+16, feet y = (stamp y+6)*8)"
+    },
+    {
+     "name": "doorway-hatch",
+     "tile": 780,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "aqua",
+     "collision": "empty",
+     "notes": "crown over a door (4x2): the 16x32 door sprite stands in columns 1-2 right below it (door entity x = stamp x*8+16, feet y = (stamp y+6)*8)"
+    },
+    {
+     "name": "tank-frame-v",
+     "tile": 902,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "aqua",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "steel mullion of the glass tunnel, stack downwards"
+    },
+    {
+     "name": "tank-frame-h",
+     "tile": 988,
+     "w": 2,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "aqua",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "steel transom, repeats sideways"
+    },
+    {
+     "name": "tank-arch",
+     "tile": 386,
+     "w": 6,
+     "h": 3,
+     "layer": "Back wall",
+     "palette": "aqua",
+     "collision": "empty",
+     "blank": [
+      404,
+      405,
+      419,
+      420,
+      421,
+      422
+     ],
+     "repeat": "x",
+     "notes": "vaulted steel arch between two mullions"
+    },
+    {
+     "name": "porthole-big",
+     "tile": 268,
+     "w": 4,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "aqua",
+     "collision": "empty",
+     "notes": "great porthole ring with a clear centre"
+    },
+    {
+     "name": "coral-pink",
+     "tile": 528,
+     "w": 3,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "coral",
+     "collision": "empty",
+     "notes": "pink fan coral, bottom on the floor"
+    },
+    {
+     "name": "coral-orange",
+     "tile": 832,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "coral",
+     "collision": "empty",
+     "notes": "brain coral, bottom on the floor"
+    },
+    {
+     "name": "coral-tubes",
+     "tile": 531,
+     "w": 3,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "coral",
+     "collision": "empty",
+     "notes": "tube sponges, bottom on the floor"
+    },
+    {
+     "name": "seaweed",
+     "tile": 904,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "coral",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "kelp, stack downwards, bottom on the floor"
+    },
+    {
+     "name": "anemone",
+     "tile": 906,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "coral",
+     "collision": "empty",
+     "notes": "anemone, bottom on the floor"
+    },
+    {
+     "name": "reef-rock",
+     "tile": 800,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "coral",
+     "collision": "empty",
+     "notes": "reef rock, bottom on the floor"
+    },
+    {
+     "name": "valve",
+     "tile": 908,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "aqua",
+     "collision": "empty",
+     "notes": "red valve wheel"
+    },
+    {
+     "name": "pipe-v",
+     "tile": 281,
+     "w": 1,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "aqua",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "water pipe, stack downwards"
+    },
+    {
+     "name": "pipe-h",
+     "tile": 990,
+     "w": 2,
+     "h": 1,
+     "layer": "Back wall",
+     "palette": "aqua",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "water pipe, repeats sideways"
+    },
+    {
+     "name": "drain-grate",
+     "tile": 910,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "aqua",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "storm drain grille"
+    },
+    {
+     "name": "ladder",
+     "tile": 928,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "ladder (decor only), stack downwards"
+    },
+    {
+     "name": "water",
+     "tile": 930,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "pool",
+     "collision": {
+      "hazard": [
+       930,
+       931,
+       946,
+       947
+      ]
+     },
+     "repeat": "x",
+     "notes": "water surface: hazard (deadly), repeats sideways"
+    },
+    {
+     "name": "water-deep",
+     "tile": 932,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "pool",
+     "collision": {
+      "hazard": [
+       932,
+       933,
+       948,
+       949
+      ]
+     },
+     "repeat": "xy",
+     "notes": "water under the surface: hazard"
+    },
+    {
+     "name": "pool-surface",
+     "tile": 934,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "pool",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "swimming pool seen from the side: harmless scenery"
+    },
+    {
+     "name": "pool-tiles",
+     "tile": 936,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "pool",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "pool water over tiles: harmless scenery"
+    },
+    {
+     "name": "pool-ladder",
+     "tile": 346,
+     "w": 2,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "pool",
+     "collision": "empty",
+     "notes": "chrome pool steps"
+    },
+    {
+     "name": "pool-donut",
+     "tile": 835,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "donut float (on a pool or deck)"
+    },
+    {
+     "name": "lounger",
+     "tile": 838,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "notes": "sun lounger, bottom on the floor"
+    },
+    {
+     "name": "umbrella",
+     "tile": 534,
+     "w": 3,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "blank": [
+      566,
+      568
+     ],
+     "notes": "gold parasol, bottom on the floor"
+    },
+    {
+     "name": "column-capital",
+     "tile": 841,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "tile",
+     "collision": "empty",
+     "notes": "gilded column head (3x2)"
+    },
+    {
+     "name": "column-shaft",
+     "tile": 968,
+     "w": 3,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "tile",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "fluted marble shaft, stack downwards"
+    },
+    {
+     "name": "column-base",
+     "tile": 844,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "tile",
+     "collision": "empty",
+     "notes": "column foot, bottom on the floor"
+    },
+    {
+     "name": "checkin-desk",
+     "tile": 392,
+     "w": 6,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "notes": "reception desk with bell and lamp, bottom on the floor"
+    },
+    {
+     "name": "bellhop-cart",
+     "tile": 537,
+     "w": 3,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "notes": "luggage trolley, bottom on the floor"
+    },
+    {
+     "name": "sofa-red",
+     "tile": 804,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "notes": "velvet sofa, bottom on the floor"
+    },
+    {
+     "name": "potted-palm",
+     "tile": 272,
+     "w": 3,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "notes": "palm in a pot, bottom on the floor"
+    },
+    {
+     "name": "chandelier",
+     "tile": 443,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "notes": "chandelier, top against the ceiling"
+    },
+    {
+     "name": "sunburst-mirror",
+     "tile": 540,
+     "w": 3,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "tile",
+     "collision": "empty",
+     "notes": "gold sunburst mirror"
+    },
+    {
+     "name": "painting",
+     "tile": 864,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "notes": "sunset painting"
+    },
+    {
+     "name": "key-rack",
+     "tile": 867,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "notes": "pigeonholes of keys"
+    },
+    {
+     "name": "aquarium-wall",
+     "tile": 438,
+     "w": 5,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "aqua",
+     "collision": "empty",
+     "notes": "lobby fish tank"
+    },
+    {
+     "name": "elevator-doors",
+     "tile": 275,
+     "w": 3,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "notes": "gold lift doors (scenery), bottom on the floor"
+    },
+    {
+     "name": "stair-rail",
+     "tile": 938,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "tile",
+     "collision": "empty",
+     "blank": [
+      955
+     ],
+     "repeat": "x",
+     "notes": "brass rail: bottom on a floor or balcony"
+    },
+    {
+     "name": "rug",
+     "tile": 992,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "red runner on the floor"
+    },
+    {
+     "name": "curtain",
+     "tile": 940,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "hotel",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "velvet drapes, repeats both ways"
+    },
+    {
+     "name": "valance",
+     "tile": 942,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "hotel",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "swagged pelmet over drapes"
+    },
+    {
+     "name": "dj-booth",
+     "tile": 432,
+     "w": 6,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "DJ booth, bottom on the floor"
+    },
+    {
+     "name": "speaker-wall",
+     "tile": 960,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "neon",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "wall of speakers (scenery)"
+    },
+    {
+     "name": "dance-floor",
+     "tile": 994,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": {
+      "solid": [
+       994,
+       995
+      ]
+     },
+     "repeat": "x",
+     "notes": "lit dance floor tiles: solid"
+    },
+    {
+     "name": "dance-floor-alt",
+     "tile": 996,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": {
+      "solid": [
+       996,
+       997
+      ]
+     },
+     "repeat": "x",
+     "notes": "dance floor, other colours: solid"
+    },
+    {
+     "name": "bar",
+     "tile": 480,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "bar counter with drinks, bottom on the floor"
+    },
+    {
+     "name": "bottle-shelf",
+     "tile": 484,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "backlit bottle shelves"
+    },
+    {
+     "name": "stool",
+     "tile": 962,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "bar stool, bottom on the floor"
+    },
+    {
+     "name": "light-truss",
+     "tile": 808,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "stage lights under a ceiling"
+    },
+    {
+     "name": "music-note",
+     "tile": 964,
+     "w": 2,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "neon notes"
+    },
+    {
+     "name": "cabinet-pink",
+     "tile": 278,
+     "w": 3,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "arcade cabinet, bottom on the floor"
+    },
+    {
+     "name": "cabinet-teal",
+     "tile": 332,
+     "w": 3,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "arcade cabinet, bottom on the floor"
+    },
+    {
+     "name": "score-board",
+     "tile": 338,
+     "w": 8,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "HI SCORE board"
+    },
+    {
+     "name": "arcade-carpet",
+     "tile": 966,
+     "w": 2,
+     "h": 2,
+     "layer": "Back wall",
+     "palette": "neon",
+     "collision": "empty",
+     "repeat": "xy",
+     "notes": "squiggle carpet wall, repeats both ways"
+    },
+    {
+     "name": "crab-tank",
+     "tile": 182,
+     "w": 4,
+     "h": 6,
+     "layer": "Ground",
+     "palette": "tech",
+     "collision": "empty",
+     "notes": "specimen tube with a crab, bottom on the floor"
+    },
+    {
+     "name": "lab-bench",
+     "tile": 812,
+     "w": 4,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "coral",
+     "collision": "empty",
+     "notes": "lab bench with flasks, bottom on the floor"
+    },
+    {
+     "name": "console",
+     "tile": 488,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "tech",
+     "collision": "empty",
+     "notes": "control console, bottom on the floor"
+    },
+    {
+     "name": "server-rack",
+     "tile": 336,
+     "w": 2,
+     "h": 4,
+     "layer": "Ground",
+     "palette": "tech",
+     "collision": "empty",
+     "notes": "server rack, bottom on the floor"
+    },
+    {
+     "name": "glass-tube",
+     "tile": 266,
+     "w": 2,
+     "h": 5,
+     "layer": "Ground",
+     "palette": "tech",
+     "collision": "empty",
+     "notes": "energy tube, bottom on the floor"
+    },
+    {
+     "name": "portal-ring",
+     "tile": 176,
+     "w": 6,
+     "h": 6,
+     "layer": "Ground",
+     "palette": "tech",
+     "collision": "empty",
+     "blank": [
+      210,
+      211,
+      226,
+      227
+     ],
+     "notes": "portal machine ring, clear centre: centre it on the portal"
+    },
+    {
+     "name": "conduit",
+     "tile": 998,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "tech",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "glowing conduit, repeats sideways"
+    },
+    {
+     "name": "vault-beam-h",
+     "tile": 1000,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "vault frame, top and bottom"
+    },
+    {
+     "name": "vault-beam-v",
+     "tile": 313,
+     "w": 1,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "vault frame, sides"
+    },
+    {
+     "name": "vault-corner",
+     "tile": 367,
+     "w": 1,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "notes": "vault frame, corners"
+    },
+    {
+     "name": "breaker-alcove",
+     "tile": 186,
+     "w": 6,
+     "h": 5,
+     "layer": "Back wall",
+     "palette": "warn",
+     "collision": "empty",
+     "notes": "hazard-striped recess behind the zoo breaker, bottom on the floor"
+    },
+    {
+     "name": "generator",
+     "tile": 492,
+     "w": 4,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "notes": "generator, bottom on the floor"
+    },
+    {
+     "name": "hazard-stripes",
+     "tile": 1002,
+     "w": 2,
+     "h": 1,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "repeat": "x",
+     "notes": "warning stripe strip"
+    },
+    {
+     "name": "chain",
+     "tile": 335,
+     "w": 1,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "aqua",
+     "collision": "empty",
+     "repeat": "y",
+     "notes": "hanging chain, stack downwards"
+    },
+    {
+     "name": "hang-lamp",
+     "tile": 398,
+     "w": 2,
+     "h": 3,
+     "layer": "Ground",
+     "palette": "aqua",
+     "collision": "empty",
+     "notes": "hanging lamp, top against the ceiling"
+    },
+    {
+     "name": "sign-lobby",
+     "tile": 648,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "LOBBY neon"
+    },
+    {
+     "name": "sign-pool",
+     "tile": 710,
+     "w": 5,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "POOL neon"
+    },
+    {
+     "name": "sign-club",
+     "tile": 715,
+     "w": 5,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "CLUB neon"
+    },
+    {
+     "name": "sign-dj",
+     "tile": 870,
+     "w": 3,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "DJ neon"
+    },
+    {
+     "name": "sign-bass",
+     "tile": 736,
+     "w": 5,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "BASS neon"
+    },
+    {
+     "name": "sign-arcade",
+     "tile": 585,
+     "w": 7,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "ARCADE neon"
+    },
+    {
+     "name": "sign-wormhole",
+     "tile": 576,
+     "w": 9,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "WORMHOLE neon"
+    },
+    {
+     "name": "sign-vault",
+     "tile": 672,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "neon",
+     "collision": "empty",
+     "notes": "VAULT neon"
+    },
+    {
+     "name": "sign-exit",
+     "tile": 678,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "coral",
+     "collision": "empty",
+     "notes": "'EXIT' arrow board"
+    },
+    {
+     "name": "sign-beach",
+     "tile": 617,
+     "w": 7,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "notes": "'BEACH' arrow board"
+    },
+    {
+     "name": "sign-zoo",
+     "tile": 741,
+     "w": 5,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "notes": "'ZOO' arrow board"
+    },
+    {
+     "name": "sign-breaker",
+     "tile": 608,
+     "w": 9,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "notes": "'BREAKER' arrow board"
+    },
+    {
+     "name": "sign-street",
+     "tile": 640,
+     "w": 8,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "notes": "'STREET' arrow board"
+    },
+    {
+     "name": "sign-roof",
+     "tile": 704,
+     "w": 6,
+     "h": 2,
+     "layer": "Ground",
+     "palette": "warn",
+     "collision": "empty",
+     "notes": "'ROOF' arrow board"
+    }
+   ],
+   "duplicates": {
+    "3": 1,
+    "4": 2,
+    "6": 0,
+    "7": 5,
+    "10": 9,
+    "12": 0,
+    "13": 5,
+    "18": 17,
+    "19": 17,
+    "20": 17,
+    "22": 16,
+    "23": 21,
+    "24": 9,
+    "25": 9,
+    "26": 9,
+    "27": 9,
+    "30": 17,
+    "31": 17,
+    "33": 9,
+    "34": 9,
+    "35": 9,
+    "36": 9,
+    "38": 32,
+    "39": 37,
+    "40": 9,
+    "41": 9,
+    "42": 9,
+    "43": 9,
+    "45": 9,
+    "46": 9,
+    "47": 9,
+    "48": 32,
+    "49": 9,
+    "50": 9,
+    "51": 9,
+    "52": 9,
+    "54": 32,
+    "55": 53,
+    "57": 9,
+    "58": 9,
+    "60": 9,
+    "61": 9,
+    "62": 9,
+    "64": 32,
+    "65": 9,
+    "66": 9,
+    "67": 9,
+    "68": 9,
+    "69": 37,
+    "70": 32,
+    "71": 37,
+    "75": 74,
+    "79": 78,
+    "83": 81,
+    "84": 82,
+    "86": 80,
+    "87": 85,
+    "94": 78,
+    "95": 78,
+    "144": 129,
+    "147": 130,
+    "148": 134,
+    "149": 135,
+    "154": 136,
+    "155": 137,
+    "158": 142,
+    "159": 143,
+    "184": 183,
+    "188": 187,
+    "189": 187,
+    "190": 187,
+    "205": 204,
+    "220": 204,
+    "221": 204,
+    "236": 204,
+    "237": 204,
+    "246": 230,
+    "262": 182,
+    "263": 183,
+    "264": 183,
+    "265": 185,
+    "286": 256,
+    "302": 176,
+    "347": 346,
+    "351": 335,
+    "374": 373,
+    "375": 373,
+    "498": 497,
+    "514": 513,
+    "667": 666,
+    "725": 663,
+    "743": 706,
+    "759": 722,
+    "770": 769,
+    "786": 785,
+    "790": 789,
+    "810": 808,
+    "811": 809,
+    "840": 775,
+    "941": 940,
+    "944": 928,
+    "945": 929,
+    "956": 940,
+    "957": 940,
+    "971": 74,
+    "972": 74,
+    "974": 973,
+    "985": 984,
+    "987": 986,
+    "993": 992,
+    "1003": 1002
+   }
+  }
+ }
+}

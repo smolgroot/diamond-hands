@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "name": "sol-door",
+  "image": "generated/sprites/sol-door.png",
+  "frame": {
+    "width": 16,
+    "height": 32
+  },
+  "anchor": {
+    "x": 8,
+    "y": 32
+  },
+  "animations": [
+    {
+      "name": "deco",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 46
+        },
+        {
+          "index": 1,
+          "duration": 14
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "deco_open",
+      "frames": [
+        {
+          "index": 2,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "club",
+      "frames": [
+        {
+          "index": 3,
+          "duration": 46
+        },
+        {
+          "index": 4,
+          "duration": 14
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "club_open",
+      "frames": [
+        {
+          "index": 5,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "glass",
+      "frames": [
+        {
+          "index": 6,
+          "duration": 46
+        },
+        {
+          "index": 7,
+          "duration": 14
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "glass_open",
+      "frames": [
+        {
+          "index": 8,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "metal",
+      "frames": [
+        {
+          "index": 9,
+          "duration": 46
+        },
+        {
+          "index": 10,
+          "duration": 14
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "metal_open",
+      "frames": [
+        {
+          "index": 11,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "hatch",
+      "frames": [
+        {
+          "index": 12,
+          "duration": 46
+        },
+        {
+          "index": 13,
+          "duration": 14
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "hatch_open",
+      "frames": [
+        {
+          "index": 14,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "pipe",
+      "frames": [
+        {
+          "index": 15,
+          "duration": 46
+        },
+        {
+          "index": 16,
+          "duration": 14
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "pipe_open",
+      "frames": [
+        {
+          "index": 17,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/sol-life.png"
+}

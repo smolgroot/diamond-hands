@@ -124,4 +124,8 @@ pub static ETH_CITY: Level = Level {
     studio: true,
     markers: Some(&MARKERS),
     worth: &WORTH,
+    rigs: &RIGS,
+    acts: &[],
+    rest: false,
+    doors: &DOORS,
 };

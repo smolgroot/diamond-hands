@@ -43,6 +43,16 @@ const BOLT_RATE: u16 = rate(1000);
 /// Charged beam: a fat, low tone with a long fall, over a burst of noise.
 const BEAM_RATE: u16 = rate(420);
 
+/// Stepping through a doorway: two soft notes, the first and the one it falls to.
+const DOOR_RATE: u16 = rate(784);
+const DOOR_FALL_RATE: u16 = rate(392);
+/// A Cannonball slam winding up, and the thud where it lands.
+const POUND_RATE: u16 = rate(392);
+const THUD_RATE: u16 = rate(98);
+/// The Bass Cannon: a deep note, and deeper where its boom lands.
+const BASS_RATE: u16 = rate(165);
+const BOOM_RATE: u16 = rate(82);
+
 /// The register rate for a pitch in Hz, rounded.
 const fn rate(hz: u32) -> u16 {
     2048 - ((131_072 + hz / 2) / hz) as u16
@@ -209,6 +219,21 @@ impl Sfx {
                 SOUND1CNT_L.write_volatile(sweep_down(3, 4));
                 SOUND1CNT_H.write_volatile(tone(0, 0, 3, 12));
                 SOUND1CNT_X.write_volatile(SHOCK_RATE | RESTART);
+            } else if events.contains(Events::BOOM) {
+                // The Bass Cannon's sonic boom: a very deep note sagging slowly.
+                SOUND1CNT_L.write_volatile(sweep_down(6, 4));
+                SOUND1CNT_H.write_volatile(tone(0, 2, 4, 15));
+                SOUND1CNT_X.write_volatile(BOOM_RATE | RESTART);
+            } else if events.contains(Events::POUND_LAND) {
+                // A slam landing: a short, heavy thud.
+                SOUND1CNT_L.write_volatile(sweep_down(4, 2));
+                SOUND1CNT_H.write_volatile(tone(0, 2, 2, 15));
+                SOUND1CNT_X.write_volatile(THUD_RATE | RESTART);
+            } else if events.contains(Events::BASS) {
+                // The Bass Cannon firing: lower and longer than the beam.
+                SOUND1CNT_L.write_volatile(sweep_down(7, 3));
+                SOUND1CNT_H.write_volatile(tone(0, 2, 3, 14));
+                SOUND1CNT_X.write_volatile(BASS_RATE | RESTART);
             } else if events.contains(Events::BEAM) {
                 SOUND1CNT_L.write_volatile(sweep_down(7, 2));
                 SOUND1CNT_H.write_volatile(tone(0, 2, 2, 12));
@@ -216,10 +241,23 @@ impl Sfx {
                 // Noise, fading from volume 12; divider 3 and shift 4 make a low rumble, not a hiss.
                 SOUND4CNT_L.write_volatile(tone(0, 0, 2, 9));
                 SOUND4CNT_H.write_volatile(3 | 4 << 4 | RESTART);
+            } else if events.contains(Events::POUND) {
+                // Curling up to slam: a quick whistle on the way down.
+                SOUND1CNT_L.write_volatile(sweep_down(5, 2));
+                SOUND1CNT_H.write_volatile(tone(0, 1, 2, 11));
+                SOUND1CNT_X.write_volatile(POUND_RATE | RESTART);
             } else if events.contains(Events::SHOOT) {
                 SOUND1CNT_L.write_volatile(sweep_down(6, 1));
                 SOUND1CNT_H.write_volatile(tone(32, 2, 1, 10));
                 SOUND1CNT_X.write_volatile(BOLT_RATE | USE_LENGTH | RESTART);
+            }
+            if events.contains(Events::BOOM) || events.contains(Events::POUND_LAND) {
+                // Their rumble, over any block coming apart with them.
+                SOUND4CNT_L.write_volatile(tone(0, 0, 3, 14));
+                SOUND4CNT_H.write_volatile(5 | 5 << 4 | RESTART);
+            } else if events.contains(Events::BASS) {
+                SOUND4CNT_L.write_volatile(tone(0, 0, 3, 11));
+                SOUND4CNT_H.write_volatile(3 | 5 << 4 | RESTART);
             }
         }
     }
@@ -229,7 +267,14 @@ impl Sfx {
     /// terminal, a "ding-dong" for its doors and ride, and a sparkle for a plasma cell
     /// or a piece of gear.
     fn casino(&mut self, events: Events) {
-        if events.contains(Events::PART) || events.contains(Events::GEAR) {
+        // Sol City: gear found (a long rising fanfare), or a step through a doorway.
+        if events.contains(Events::ABILITY) {
+            Self::chime(LADDER[0], tone(0, 2, 5, 13));
+            self.pending = Some((CHIME_GAP * 5, LADDER[8]));
+        } else if events.contains(Events::DOOR) {
+            Self::chime(DOOR_RATE, tone(0, 1, 2, 9));
+            self.pending = Some((CHIME_GAP * 4, DOOR_FALL_RATE));
+        } else if events.contains(Events::PART) || events.contains(Events::GEAR) {
             Self::chime(LADDER[5], tone(0, 2, 2, 11));
             self.pending = Some((CHIME_GAP * 2, LADDER[9]));
         } else if events.contains(Events::POWER) {

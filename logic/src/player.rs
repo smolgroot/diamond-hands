@@ -41,6 +41,10 @@ pub const INVULN_FRAMES: u16 = 60;
 pub const HURT_FRAMES: u8 = 14;
 /// Frames of the landing squash after a real fall.
 pub const LAND_FRAMES: u8 = 8;
+/// Frames the wassie hangs, curled up, before a Cannonball slam drops it.
+pub const POUND_HANG_FRAMES: u8 = 8;
+/// How fast a Cannonball slam falls: straight down, under a tile a frame.
+pub const POUND_FALL_FX: i32 = 6 * FX;
 /// Falling faster than this when touching down squashes the wassie and kicks up dust.
 pub const HARD_LANDING_FX: i32 = 2 * FX;
 /// Sliding faster than this with no push (or against it) is a brake: heels dug in.
@@ -67,6 +71,8 @@ pub enum PlayerState {
     Dead,
     /// Airborne on the jetpack, jump held.
     Hover,
+    /// A Cannonball slam: hanging, then dropping straight down.
+    Pound,
 }
 
 /// Where the blaster points, for a wassie facing right (mirrored when facing left).
@@ -137,6 +143,12 @@ pub struct Player {
     /// Whether the wassie owns the jetpack. Most levels start with it; an explorable
     /// one hides it somewhere and holding A only hovers once it is found.
     pub jetpack: bool,
+    /// Whether the wassie owns the Cannonball. `World` sets it from the level's gear
+    /// pickup, every frame.
+    pub cannonball: bool,
+    /// A Cannonball slam under way: frames it still hangs, then 0 while it drops. `World`
+    /// ends it where it lands, once it has dealt with what is underfoot.
+    pub pound: Option<u8>,
     /// Frames left in the knocked-out pose before respawning.
     pub dead_timer: u16,
     /// Frames left in the landing squash.
@@ -165,6 +177,8 @@ impl Player {
             hover_fuel: HOVER_FRAMES,
             hovering: false,
             jetpack: true,
+            cannonball: false,
+            pound: None,
             dead_timer: 0,
             land: 0,
             braking: false,
@@ -173,6 +187,35 @@ impl Player {
 
     pub fn is_dead(&self) -> bool {
         self.state == PlayerState::Dead
+    }
+
+    /// Whether a Cannonball slam is under way, hanging or dropping.
+    pub fn pounding(&self) -> bool {
+        self.pound.is_some()
+    }
+
+    /// Whether a Cannonball slam is dropping, past its hang.
+    pub fn slamming(&self) -> bool {
+        self.pound == Some(0)
+    }
+
+    /// Stands still on `body`'s spot, on the ground, as after stepping through a
+    /// doorway: whatever it was doing is over. Facing, health and blinking carry over.
+    pub(crate) fn stand_at(&mut self, body: Body) {
+        self.body = body;
+        self.state = PlayerState::Idle;
+        self.grounded = true;
+        self.coyote = 0;
+        self.buffer = 0;
+        self.jump_held_for = 0;
+        self.charge = 0;
+        self.recoil = 0;
+        self.aim = Aim::Forward;
+        self.hover_fuel = HOVER_FRAMES;
+        self.hovering = false;
+        self.pound = None;
+        self.land = 0;
+        self.braking = false;
     }
 
     /// Where a shot leaves the barrel, in level pixels.
@@ -185,6 +228,22 @@ impl Player {
     /// One frame of movement. Ignores input while hurt.
     pub fn update(&mut self, input: &Input, level: &impl crate::level::Terrain, events: &mut Events) -> Contacts {
         let control = self.hurt == 0;
+        // A slam still going on the ground: nobody broke what is underfoot, so it is
+        // over. (`World` settles it the frame it lands.)
+        if self.grounded {
+            self.pound = None;
+        }
+        // Down and A in the air, with the Cannonball: curl up and slam. It comes
+        // before a jump off the ledge just left.
+        if control && self.cannonball && !self.grounded && self.pound.is_none() && input.down() && input.jump_pressed() {
+            self.pound = Some(POUND_HANG_FRAMES);
+            self.buffer = 0;
+            self.coyote = 0;
+            events.insert(Events::POUND);
+        }
+        if let Some(hang) = self.pound {
+            return self.pound_step(hang, input, level);
+        }
         let body = &mut self.body;
 
         let dir = if control { input.dir_x() } else { 0 };
@@ -287,6 +346,33 @@ impl Player {
         contacts
     }
 
+    /// One frame of a Cannonball slam with `hang` frames of hanging left: no steering,
+    /// no jetpack, no aiming. A jump pressed on the way down is remembered, for the
+    /// landing.
+    fn pound_step(&mut self, hang: u8, input: &Input, level: &impl crate::level::Terrain) -> Contacts {
+        self.body.vx_fx = 0;
+        self.body.vy_fx = if hang > 0 { 0 } else { POUND_FALL_FX };
+        self.pound = Some(hang.saturating_sub(1));
+        self.buffer = if input.jump_pressed() { BUFFER_FRAMES } else { self.buffer.saturating_sub(1) };
+        self.coyote = 0;
+        self.jump_held_for = 0;
+        self.hovering = false;
+        self.braking = false;
+        let contacts = self.body.step(level);
+        self.grounded = contacts.ground;
+        if self.grounded {
+            self.hover_fuel = HOVER_FRAMES;
+        }
+        self.aim = Aim::Forward;
+        self.land = 0;
+        self.hurt = self.hurt.saturating_sub(1);
+        self.invuln = self.invuln.saturating_sub(1);
+        self.fire_cooldown = self.fire_cooldown.saturating_sub(1);
+        self.recoil = 0;
+        self.state = PlayerState::Pound;
+        contacts
+    }
+
     /// Takes `damage` from something at `from_x`, knocking the player away from it.
     /// Returns false when invulnerable.
     pub fn hurt_by(&mut self, damage: i32, from_x: i32) -> bool {
@@ -305,6 +391,7 @@ impl Player {
         self.charge = 0;
         self.land = 0;
         self.hovering = false;
+        self.pound = None;
         let away = if self.body.rect().centre_x() < from_x { -1 } else { 1 };
         if heavy {
             self.hurt = HURT_FRAMES + 10;
@@ -592,6 +679,113 @@ mod tests {
             step(&mut p, 0, 0);
         }
         assert_eq!(p.land, 0, "the squash wears off");
+    }
+
+    /// A full jump to its top, A then let go.
+    fn jump_up(p: &mut Player) {
+        step(p, 0, 0);
+        step(p, keys::A, 0);
+        while p.body.vy_fx < -FX {
+            step(p, keys::A, keys::A);
+        }
+        step(p, 0, keys::A);
+    }
+
+    #[test]
+    fn down_and_a_in_the_air_with_the_cannonball_hangs_then_slams() {
+        let mut p = player();
+        p.cannonball = true;
+        let ground = p.body.bottom();
+        jump_up(&mut p);
+        let (x, y) = (p.body.x(), p.body.y());
+        assert!(step(&mut p, keys::DOWN | keys::A, 0).contains(Events::POUND));
+        assert_eq!(p.state, PlayerState::Pound);
+        // Hanging: eight frames, still, whatever the pad says.
+        for frame in 1..POUND_HANG_FRAMES {
+            step(&mut p, keys::RIGHT | keys::A, keys::A);
+            assert_eq!((p.body.x(), p.body.y()), (x, y), "frame {frame}");
+            assert!(p.pounding() && p.state == PlayerState::Pound);
+        }
+        assert!(p.slamming(), "the hang is over");
+        let mut frames = 0;
+        while !p.grounded {
+            let before = p.body.y();
+            step(&mut p, keys::LEFT | keys::A, keys::A);
+            assert_eq!(p.body.x(), x, "no steering");
+            assert!(p.grounded || p.body.y() - before == POUND_FALL_FX / FX, "no jetpack");
+            frames += 1;
+            assert!(frames < 20);
+        }
+        assert_eq!(p.body.bottom(), ground);
+        // With nobody to settle it, it is over the next frame.
+        step(&mut p, 0, 0);
+        assert!(!p.pounding() && p.state == PlayerState::Idle);
+    }
+
+    #[test]
+    fn a_slam_needs_the_gear_the_air_down_and_a_fresh_press() {
+        // Without the gear, Down and A in the air does nothing of the kind.
+        let mut p = player();
+        jump_up(&mut p);
+        step(&mut p, keys::DOWN | keys::A, 0);
+        assert!(!p.pounding());
+        // On the ground, Down and A is a jump.
+        let mut p = player();
+        p.cannonball = true;
+        step(&mut p, keys::DOWN, keys::DOWN);
+        assert!(step(&mut p, keys::DOWN | keys::A, keys::DOWN).contains(Events::JUMP));
+        assert!(!p.pounding());
+        // A held from the jump is no press.
+        for _ in 0..30 {
+            step(&mut p, keys::DOWN | keys::A, keys::DOWN | keys::A);
+            assert!(!p.pounding());
+        }
+        // A without Down in the air is the jetpack's.
+        let mut p = player();
+        p.cannonball = true;
+        jump_up(&mut p);
+        step(&mut p, keys::A, 0);
+        assert!(!p.pounding());
+        // Hurt, it has no control.
+        let mut p = player();
+        p.cannonball = true;
+        jump_up(&mut p);
+        p.hurt = 5;
+        step(&mut p, keys::DOWN | keys::A, 0);
+        assert!(!p.pounding());
+    }
+
+    #[test]
+    fn just_off_a_ledge_down_and_a_slams_rather_than_jumps() {
+        let mut p = player();
+        p.cannonball = true;
+        p.body.y_fx -= 40 * FX;
+        p.grounded = true;
+        // The first frame off it: coyote time still counts.
+        step(&mut p, 0, 0);
+        assert!(!p.grounded);
+        let events = step(&mut p, keys::DOWN | keys::A, 0);
+        assert!(events.contains(Events::POUND) && !events.contains(Events::JUMP));
+        assert!(p.pounding() && p.body.vy_fx == 0);
+        // Without Down, coyote time jumps as ever.
+        let mut p = player();
+        p.cannonball = true;
+        p.body.y_fx -= 40 * FX;
+        p.grounded = true;
+        step(&mut p, 0, 0);
+        assert!(step(&mut p, keys::A, 0).contains(Events::JUMP));
+    }
+
+    #[test]
+    fn a_hit_ends_a_slam() {
+        let mut p = player();
+        p.cannonball = true;
+        jump_up(&mut p);
+        step(&mut p, keys::DOWN | keys::A, 0);
+        assert!(p.hurt_by(1, 1000));
+        assert!(!p.pounding());
+        step(&mut p, 0, 0);
+        assert_eq!(p.state, PlayerState::Hurt);
     }
 
     #[test]

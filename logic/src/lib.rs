@@ -23,6 +23,7 @@ pub mod levels;
 pub mod physics;
 pub mod player;
 pub mod probe;
+pub mod rig;
 pub mod rng;
 pub mod shot;
 pub mod talk;

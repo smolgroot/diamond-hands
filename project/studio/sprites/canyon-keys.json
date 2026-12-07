@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "name": "canyon-keys",
+  "image": "generated/sprites/canyon-keys.png",
+  "frame": {
+    "width": 8,
+    "height": 8
+  },
+  "anchor": {
+    "x": 0,
+    "y": 0
+  },
+  "animations": [
+    {
+      "name": "empty",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "full",
+      "frames": [
+        {
+          "index": 1,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/canyon-life.png"
+}

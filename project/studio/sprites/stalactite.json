@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "stalactite",
-  "image": "generated/sprites/stalactite.png",
+  "image": "generated/sprites/stalactite-day.png",
   "frame": {
     "width": 16,
     "height": 32
@@ -35,5 +35,6 @@
       ],
       "loop": true
     }
-  ]
+  ],
+  "palette": "generated/palettes/canyon-life.png"
 }

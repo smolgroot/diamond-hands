@@ -18,27 +18,22 @@
     },
     {
       "room": "wormhole-hq",
-      "x": 9,
-      "y": 10
+      "x": 10,
+      "y": 12
     },
     {
       "room": "marina",
-      "x": 7,
+      "x": 10,
       "y": 10
     },
     {
       "room": "service-tunnels",
-      "x": 4,
+      "x": 7,
       "y": 12
     },
     {
       "room": "jurassic-zoo",
-      "x": 4,
-      "y": 10
-    },
-    {
-      "room": "harbor",
-      "x": 3,
+      "x": 7,
       "y": 10
     },
     {
@@ -48,7 +43,7 @@
     },
     {
       "room": "crab-lair",
-      "x": 1,
+      "x": 0,
       "y": 13
     },
     {
@@ -83,18 +78,18 @@
     },
     {
       "room": "btc-town",
-      "x": 5,
+      "x": 4,
       "y": 21
     },
     {
       "room": "satoshi-mine",
-      "x": 9,
-      "y": 22
+      "x": 0,
+      "y": 24
     },
     {
       "room": "inscriber-vault",
-      "x": 12,
-      "y": 24
+      "x": 11,
+      "y": 26
     },
     {
       "room": "eth-plaza",
@@ -105,11 +100,51 @@
       "room": "eth-sewer",
       "x": 0,
       "y": 18
+    },
+    {
+      "room": "btc-gorge",
+      "x": 8,
+      "y": 21
+    },
+    {
+      "room": "satoshi-deep",
+      "x": 6,
+      "y": 24
+    },
+    {
+      "room": "ocean-drive",
+      "x": 3,
+      "y": 10
+    },
+    {
+      "room": "storm-drain",
+      "x": 3,
+      "y": 12
+    },
+    {
+      "room": "hotel",
+      "x": 3,
+      "y": 13
+    },
+    {
+      "room": "club",
+      "x": 4,
+      "y": 13
+    },
+    {
+      "room": "arcade",
+      "x": 4,
+      "y": 14
+    },
+    {
+      "room": "back-alley",
+      "x": 6,
+      "y": 13
     }
   ],
   "start": "badlands",
   "size": {
     "width": 13,
-    "height": 25
+    "height": 27
   }
 }

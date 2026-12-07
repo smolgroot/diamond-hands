@@ -34,6 +34,11 @@ pub enum FxKind {
     CrabWreck,
     /// A beaten Bad Cop going down behind its shield, smoking until it fades.
     CopWreck,
+    /// The shockwave along the floor where a Cannonball slam ends, centred at the
+    /// wassie's feet.
+    Shock,
+    /// The Bass Cannon's sonic boom ringing out of a block it shattered.
+    Ring,
 }
 
 impl FxKind {
@@ -49,6 +54,8 @@ impl FxKind {
             FxKind::Kick => 12,
             FxKind::CoinPop => 24,
             FxKind::Splat => 12,
+            FxKind::Shock => 12,
+            FxKind::Ring => 16,
             FxKind::Wreck | FxKind::NinjaWreck | FxKind::CrabWreck | FxKind::CopWreck => 90,
         }
     }

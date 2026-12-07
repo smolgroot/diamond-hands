@@ -1,8 +1,6 @@
-//! Screens drawn on their own background layer: the dialogue box and the world map.
-//! The map uses the sprite palette's colours (see [`super::ix`]) as background palette
-//! [`UI_PALETTE`]; the dialogue box has its own metal and neon in [`DIALOG_PALETTE`]. Both are
-//! painted once at boot from flat fills and repeating patterns, so most of their cells
-//! share tiles.
+//! The dialogue box, drawn on its own background layer with its metal and neon in
+//! [`DIALOG_PALETTE`] and painted once at boot from flat fills and repeating patterns,
+//! so most of its cells share tiles; and the world map's markers.
 
 use alloc::{vec, vec::Vec};
 
@@ -11,9 +9,9 @@ use agb::display::{
     object::{Size, SpriteVram},
     tiled::{DynamicTile16, RegularBackground, TileEffect},
 };
-use diamond_hands_logic::{levels::MAP, talk};
+use diamond_hands_logic::talk;
 
-use super::{Canvas, TileCache, ix, rgb};
+use super::{Canvas, TileCache, rgb};
 use crate::font;
 
 /// Background palette slot for these layers.
@@ -510,193 +508,6 @@ impl Dirty {
             x1: self.x1.max(x1 + 1),
             y1: self.y1.max(y1 + 1),
         };
-    }
-}
-
-/// One island on the world map: a union of ellipses `(cx, cy, rx, ry)` with a top
-/// colour, a pattern colour, a lit rim and a cliff face below. Textures use bit masks:
-/// the GBA has no divide instruction, and this runs for every pixel at boot.
-struct Island {
-    blobs: &'static [(i32, i32, i32, i32)],
-    top: u8,
-    pattern: u8,
-    rim: u8,
-    cliff: u8,
-    /// Whether `pattern` shows at a pixel of the top.
-    texture: fn(i32, i32) -> bool,
-}
-
-/// Height of the cliff face under each island, in pixels.
-const CLIFF: i32 = 4;
-
-static ISLANDS: [Island; 4] = [
-    // The Badlands: orange mesas speckled with red rock.
-    Island {
-        blobs: &[(42, 106, 34, 20), (62, 94, 20, 14), (22, 98, 16, 12)],
-        top: ix::ORANGE,
-        pattern: ix::RED,
-        rim: ix::GOLD,
-        cliff: ix::RED_DARK,
-        texture: |x, y| (x + 3 * y) & 15 == 0 && y & 1 == 0,
-    },
-    // Solana Trenches: a violet strip lined with neon.
-    Island {
-        blobs: &[(120, 62, 34, 16), (100, 70, 16, 10), (142, 70, 16, 10)],
-        top: ix::PURPLE,
-        pattern: ix::LASER,
-        rim: ix::LASER_LIGHT,
-        cliff: ix::STEEL_DARK,
-        texture: |x, y| y & 7 == 0 && x & 3 != 0,
-    },
-    // Ethereum City: blue blocks with lit windows.
-    Island {
-        blobs: &[(196, 94, 30, 22), (212, 76, 16, 12), (178, 112, 14, 8)],
-        top: ix::BLUE,
-        pattern: ix::CYAN,
-        rim: ix::CYAN,
-        cliff: ix::STEEL,
-        texture: |x, y| x & 7 < 2 && y & 7 < 2,
-    },
-    // Satoshi Canyon, past Ethereum City: gold desert banded with red-rock strata.
-    Island {
-        blobs: &[(212, 36, 22, 9), (194, 42, 9, 5), (229, 31, 8, 5)],
-        top: ix::GOLD,
-        pattern: ix::ORANGE,
-        rim: ix::WHITE,
-        cliff: ix::RED_DARK,
-        texture: |x, y| (y + (x >> 3)) % 6 == 0,
-    },
-];
-
-impl Island {
-    fn bounds(&self) -> (i32, i32, i32, i32) {
-        self.blobs.iter().fold((i32::MAX, i32::MAX, i32::MIN, i32::MIN), |(x0, y0, x1, y1), &(cx, cy, rx, ry)| {
-            (x0.min(cx - rx), y0.min(cy - ry), x1.max(cx + rx), y1.max(cy + ry))
-        })
-    }
-
-    fn inside(&self, x: i32, y: i32) -> bool {
-        self.blobs.iter().any(|&(cx, cy, rx, ry)| {
-            let (dx, dy) = (x - cx, y - cy);
-            dx * dx * ry * ry + dy * dy * rx * rx <= rx * rx * ry * ry
-        })
-    }
-}
-
-/// Map height in pixels.
-const MAP_H: i32 = 160;
-
-/// Which island covers each map pixel (index + 1, or 0 for sea), worked out once so
-/// the outline and cliff tests are lookups rather than more ellipse maths.
-struct Land(alloc::vec::Vec<u8>);
-
-impl Land {
-    fn new() -> Self {
-        let mut land = vec![0; (WIDTH * MAP_H) as usize];
-        for (i, island) in ISLANDS.iter().enumerate() {
-            let (x0, y0, x1, y1) = island.bounds();
-            for y in y0.max(0)..=y1.min(MAP_H - 1) {
-                for x in x0.max(0)..=x1.min(WIDTH - 1) {
-                    if island.inside(x, y) {
-                        land[(y * WIDTH + x) as usize] = i as u8 + 1;
-                    }
-                }
-            }
-        }
-        Self(land)
-    }
-
-    fn at(&self, x: i32, y: i32) -> u8 {
-        if (0..WIDTH).contains(&x) && (0..MAP_H).contains(&y) {
-            self.0[(y * WIDTH + x) as usize]
-        } else {
-            0
-        }
-    }
-
-    /// The land colour at a pixel, or `None` for sea. Each top is outlined, lit along
-    /// its upper rim, and stands on a cliff face.
-    fn pixel(&self, x: i32, y: i32) -> Option<u8> {
-        let here = self.at(x, y);
-        if here != 0 {
-            let island = &ISLANDS[here as usize - 1];
-            let edge = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-                .iter()
-                .any(|&(dx, dy)| self.at(x + dx, y + dy) != here);
-            return Some(match () {
-                _ if edge => ix::OUTLINE,
-                _ if self.at(x, y - 2) != here => island.rim,
-                _ if (island.texture)(x, y) => island.pattern,
-                _ => island.top,
-            });
-        }
-        // The cliff hangs below the top's lower edge.
-        let (above, owner) = (1..=CLIFF).find_map(|d| {
-            let owner = self.at(x, y - d);
-            (owner != 0).then_some((d, owner))
-        })?;
-        let side = self.at(x - 1, y - above) != owner || self.at(x + 1, y - above) != owner;
-        let cliff = ISLANDS[owner as usize - 1].cliff;
-        Some(if above == CLIFF || side { ix::OUTLINE } else { cliff })
-    }
-}
-
-/// Gold dashes along the road between neighbouring places.
-fn road(x: i32, y: i32) -> bool {
-    MAP.windows(2).any(|pair| {
-        let (ax, ay, bx, by) = (pair[0].x, pair[0].y, pair[1].x, pair[1].y);
-        // Cheap box test first; it also keeps the products below in range.
-        if x < ax.min(bx) - 2 || x > ax.max(bx) + 2 || y < ay.min(by) - 2 || y > ay.max(by) + 2 {
-            return false;
-        }
-        let (dx, dy) = (bx - ax, by - ay);
-        let (px, py) = (x - ax, y - ay);
-        let along = px * dx + py * dy;
-        let len_sq = dx * dx + dy * dy;
-        if along < 0 || along > len_sq {
-            return false;
-        }
-        // Within about a pixel of the line: |cross| / len <= 1, squared to stay integer.
-        let cross = px * dy - py * dx;
-        cross * cross * 4 <= len_sq * 3 && (along * 12 / len_sq) % 2 == 0
-    })
-}
-
-/// The world map: islands for each place on a violet sea under a faint cyber grid,
-/// joined by a dashed gold road.
-pub fn paint_map(bg: &mut RegularBackground) {
-    let land = Land::new();
-    let sea = |x: i32, y: i32| if x & 15 == 8 || y & 15 == 8 { ix::PURPLE } else { ix::PURPLE_DARK };
-    let pixel = |x: i32, y: i32| {
-        if road(x, y) {
-            return ix::GOLD;
-        }
-        land.pixel(x, y).unwrap_or_else(|| sea(x, y))
-    };
-    // Boxes around everything that isn't open sea: each island with its cliff, and
-    // each stretch of road. Cells clear of all of them are painted as plain sea.
-    let mut boxes = [(0, 0, 0, 0); ISLANDS.len() + MAP.len() - 1];
-    for (b, island) in boxes.iter_mut().zip(&ISLANDS) {
-        let (x0, y0, x1, y1) = island.bounds();
-        *b = (x0 - 1, y0 - 1, x1 + 1, y1 + CLIFF + 1);
-    }
-    for (b, pair) in boxes[ISLANDS.len()..].iter_mut().zip(MAP.windows(2)) {
-        let (a, z) = (&pair[0], &pair[1]);
-        *b = (a.x.min(z.x) - 2, a.y.min(z.y) - 2, a.x.max(z.x) + 2, a.y.max(z.y) + 2);
-    }
-    let mut cache = TileCache::new();
-    for ty in 0..20 {
-        for tx in 0..30 {
-            let (x, y) = (tx * 8, ty * 8);
-            let busy = boxes
-                .iter()
-                .any(|&(x0, y0, x1, y1)| x + 7 >= x0 && x <= x1 && y + 7 >= y0 && y <= y1);
-            if busy {
-                cache.paint(bg, (tx, ty), UI_PALETTE, &pixel);
-            } else {
-                cache.paint(bg, (tx, ty), UI_PALETTE, &sea);
-            }
-        }
     }
 }
 

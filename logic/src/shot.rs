@@ -40,18 +40,22 @@ pub enum ShotKind {
     EyeLaser,
     /// An inscribed sat falling from the vault's ceiling.
     Sat,
+    /// The charged beam with the Bass Cannon: a [`ShotKind::Beam`] that shatters any
+    /// block but plasma and cracked tiles, and every chrome block touching a chrome one
+    /// it hits.
+    Bass,
 }
 
 impl ShotKind {
     pub fn from_player(self) -> bool {
-        matches!(self, ShotKind::Bolt | ShotKind::Beam)
+        matches!(self, ShotKind::Bolt | ShotKind::Beam | ShotKind::Bass)
     }
 
     /// Hitbox size; the wassie's lasers are given heading right (see [`Shot::size`]).
     pub fn size(self) -> (i32, i32) {
         match self {
             ShotKind::Bolt => (8, 4),
-            ShotKind::Beam => (24, 8),
+            ShotKind::Beam | ShotKind::Bass => (24, 8),
             ShotKind::Bullet => (6, 4),
             ShotKind::Bomb => (8, 8),
             ShotKind::Shockwave => (10, 12),
@@ -72,7 +76,7 @@ impl ShotKind {
         match self {
             ShotKind::Bolt | ShotKind::Bullet | ShotKind::Bomb | ShotKind::Card | ShotKind::Orb | ShotKind::Canister | ShotKind::Sat => 1,
             ShotKind::Shockwave | ShotKind::Missile | ShotKind::Cucumber | ShotKind::Candle | ShotKind::Rubble | ShotKind::EyeLaser => 2,
-            ShotKind::Beam | ShotKind::MegaCucumber => 3,
+            ShotKind::Beam | ShotKind::Bass | ShotKind::MegaCucumber => 3,
         }
     }
 
@@ -80,7 +84,7 @@ impl ShotKind {
     fn life(self) -> u16 {
         match self {
             ShotKind::Bolt => 45,
-            ShotKind::Beam => 50,
+            ShotKind::Beam | ShotKind::Bass => 50,
             _ => 240,
         }
     }
@@ -102,7 +106,7 @@ impl ShotKind {
 
     /// Passes through enemies instead of stopping at the first.
     pub fn pierces(self) -> bool {
-        self == ShotKind::Beam
+        matches!(self, ShotKind::Beam | ShotKind::Bass)
     }
 }
 

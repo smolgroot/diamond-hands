@@ -518,7 +518,9 @@ impl Game {
                     return events;
                 }
                 events = self.world.step(input);
-                if events.contains(Events::CHECKPOINT) {
+                // A signer's signature is saved the moment it is given, as a beacon is,
+                // and so is a piece of gear the moment it is picked up.
+                if events.contains(Events::CHECKPOINT) || events.contains(Events::SIGN) || events.contains(Events::ABILITY) {
                     self.save_at_beacon(&mut events);
                 }
                 if events.contains(Events::LEVEL_CLEAR) {
@@ -1267,9 +1269,9 @@ mod tests {
         play_level(&mut game);
         let w = &mut game.world;
         w.god = true;
-        w.player = crate::player::Player::new(crate::physics::Body::standing_on_tile(312, 57, crate::player::PLAYER_W, crate::player::PLAYER_H));
+        w.player = crate::player::Player::new(crate::physics::Body::standing_on_tile(351, 95, crate::player::PLAYER_W, crate::player::PLAYER_H));
         game.step(&Input::default());
-        assert_eq!((game.scene, game.talk), (Scene::Dialog, Talk::Npc(1)));
+        assert_eq!((game.scene, game.talk), (Scene::Dialog, Talk::Npc(5)));
         assert_eq!(game.talk_lines()[0].speaker, crate::talk::Speaker::Cosmo);
         tap(&mut game, keys::START);
         assert_eq!(game.scene, Scene::Play);
@@ -1522,6 +1524,102 @@ mod tests {
             tap(game, keys::START);
         }
         assert_eq!(game.scene, Scene::Play);
+    }
+
+    #[test]
+    fn a_signer_saves_the_run_the_moment_it_signs() {
+        static ROWS: [&str; 20] = [
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "...P.......?..................",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################",
+        ];
+        static LEVEL: crate::level::Level = crate::level::Level { rows: &ROWS, explore: true, ..crate::level::Level::BASE };
+        let mut game = at_title();
+        tap(&mut game, keys::START);
+        play_level(&mut game);
+        game.world = Box::new(World::with_level(&LEVEL, 4, game.difficulty));
+        game.step(&Input::default());
+        assert_eq!(game.files[0], None);
+        let mut events = game.step(&Input::from_keys(keys::B, 0));
+        for _ in 0..40 {
+            events.insert(game.step(&Input::default()));
+        }
+        assert!(events.contains(Events::SIGN) && events.contains(Events::SAVE));
+        assert!(!events.contains(Events::CHECKPOINT));
+        let saved = game.files[0].expect("saved");
+        assert_eq!((saved.level, saved.checkpoint, saved.beacons), (4, Some((3, 15)), 0), "from the start, with no beacon yet");
+        assert_eq!(saved.taken, game.world.taken());
+        let slot = game.world.placed_actors().iter().position(|a| a.kind == crate::enemy::ActorKind::Signer).unwrap();
+        assert!(saved.taken.contains(slot), "signed");
+    }
+
+    #[test]
+    fn gear_saves_the_run_when_picked_up_and_is_to_be_found_again_after_the_level() {
+        static ROWS: [&str; 20] = [
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "...P....<..>..................",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################",
+        ];
+        static LEVEL: crate::level::Level =
+            crate::level::Level { rows: &ROWS, explore: true, rest: true, ..crate::level::Level::BASE };
+        let mut game = at_title();
+        tap(&mut game, keys::START);
+        play_level(&mut game);
+        game.world = Box::new(World::with_level(&LEVEL, 2, game.difficulty));
+        game.step(&Input::default());
+        assert!(!game.world.has_pound() && game.files[0].is_none());
+        let mut events = Events::default();
+        for _ in 0..30 {
+            events.insert(game.step(&Input::from_keys(keys::RIGHT, keys::RIGHT)));
+        }
+        assert!(events.contains(Events::GEAR) && events.contains(Events::SAVE) && !events.contains(Events::CHECKPOINT));
+        assert!(game.world.has_pound() && !game.world.has_bass());
+        let saved = game.files[0].expect("saved");
+        let slot = |kind| game.world.placed_actors().iter().position(|a| a.kind == kind).unwrap();
+        let (pound, bass) = (slot(crate::enemy::ActorKind::GearCannonball), slot(crate::enemy::ActorKind::GearBass));
+        assert!(saved.taken.contains(pound) && !saved.taken.contains(bass));
+        assert_eq!((saved.level, saved.parts), (2, 0), "no part bit: it is the level's own");
+        // Finished, the level keeps nothing of it.
+        let mut events = Events::default();
+        game.finish_level(&mut events);
+        let saved = game.files[0].expect("saved");
+        assert_eq!((saved.parts, saved.taken), (0, crate::enemy::ActorSet::EMPTY));
+        game.play_level(2);
+        assert!(!game.world.has_pound() && !game.world.has_bass());
     }
 
     #[test]

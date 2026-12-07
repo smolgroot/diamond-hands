@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "name": "sol-park-gate",
+  "image": "generated/sprites/sol-park-gate.png",
+  "frame": {
+    "width": 32,
+    "height": 64
+  },
+  "anchor": {
+    "x": 16,
+    "y": 64
+  },
+  "animations": [
+    {
+      "name": "closed",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "opening",
+      "frames": [
+        {
+          "index": 1,
+          "duration": 8
+        },
+        {
+          "index": 2,
+          "duration": 14
+        },
+        {
+          "index": 1,
+          "duration": 5
+        },
+        {
+          "index": 3,
+          "duration": 12
+        },
+        {
+          "index": 4,
+          "duration": 12
+        },
+        {
+          "index": 3,
+          "duration": 5
+        },
+        {
+          "index": 5,
+          "duration": 12
+        },
+        {
+          "index": 6,
+          "duration": 10
+        }
+      ],
+      "loop": false
+    },
+    {
+      "name": "open",
+      "frames": [
+        {
+          "index": 7,
+          "duration": 60
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/sol-zoo.png"
+}

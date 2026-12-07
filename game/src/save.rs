@@ -8,6 +8,10 @@
 //! Version 9 keeps 256 bits of what a run had taken, since Sol City grew past 128
 //! actors when its beach got longer and the tunnels under it; that moved everything
 //! east of the beach, so a run saved part-way through Sol City starts it again.
+//! Version 10 is laid out as version 9: it marks saves made since Satoshi Canyon was
+//! rebuilt, so a run saved part-way through it starts it again. Version 11, laid out
+//! the same, marks saves made since Sol City was rebuilt as a map to unlock with new
+//! gear, so a run saved part-way through it starts it again.
 //! Each starts with a tag, and an older cartridge is read in its own layout and moved
 //! over rather than wiped.
 //!
@@ -26,8 +30,10 @@ use serde::{Deserialize, Serialize};
 /// Changing this wipes existing saves, so bump the suffix only for incompatible formats.
 /// Formats that can be read and moved over keep it and change [`TAG`] instead.
 const MAGIC: [u8; 32] = *b"diamond-hands-save-v4___________";
-/// Leads every version 9 save.
-const TAG: [u8; 4] = *b"DHv9";
+/// Leads every version 11 save: four bytes, as every tag is.
+const TAG: [u8; 4] = *b"DH11";
+const TAG_V10: [u8; 4] = *b"DH10";
+const TAG_V9: [u8; 4] = *b"DHv9";
 const TAG_V8: [u8; 4] = *b"DHv8";
 const TAG_V7: [u8; 4] = *b"DHv7";
 const TAG_V6: [u8; 4] = *b"DHv6";
@@ -71,15 +77,27 @@ impl FileData {
         Self { checkpoint: None, beacons: 0, diamonds: 0, kills: 0, frames: 0, coins: 0, taken: [0; 2], ..self }
     }
 
-    /// From before version 7, the Badlands, the Trenches and Sol City were all rebuilt
-    /// since.
+    /// From before version 7, the Badlands, the Trenches, Sol City and Satoshi Canyon
+    /// were all rebuilt since.
     fn restart_rebuilt_levels(self) -> Self {
-        self.restart_rebuilt(0).restart_rebuilt(1).restart_rebuilt(2)
+        self.restart_rebuilt(0).restart_rebuilt(1).restart_rebuilt(2).restart_rebuilt(4)
     }
 }
 
 impl SaveData {
-    /// A version 8 save: Sol City was rebuilt since.
+    /// A version 10 save, laid out as version 11: Sol City was rebuilt since.
+    fn from_v10(v10: SaveData) -> Self {
+        Self { tag: TAG, files: v10.files.map(|f| f.map(|f| f.restart_rebuilt(2))), ..v10 }
+    }
+
+    /// A version 9 save, laid out as version 11: Satoshi Canyon and Sol City were
+    /// rebuilt since.
+    fn from_v9(v9: SaveData) -> Self {
+        let v10 = Self::from_v10(v9);
+        Self { files: v10.files.map(|f| f.map(|f| f.restart_rebuilt(4))), ..v10 }
+    }
+
+    /// A version 8 save: Sol City and Satoshi Canyon were rebuilt since.
     fn from_v8(v8: SaveDataV8) -> Self {
         Self {
             tag: TAG,
@@ -124,8 +142,9 @@ struct FileDataV8 {
 }
 
 impl From<FileDataV8> for FileData {
-    /// A version 8 run keeps where it was, except part-way through Sol City: everything
-    /// east of its beach moved, so such a run starts the level again.
+    /// A version 8 run keeps where it was, except part-way through Sol City, where
+    /// everything east of its beach moved, or Satoshi Canyon, rebuilt since: such a run
+    /// starts the level again.
     fn from(f: FileDataV8) -> Self {
         Self {
             level: f.level,
@@ -144,6 +163,7 @@ impl From<FileDataV8> for FileData {
             taken: [f.taken, 0],
         }
         .restart_rebuilt(2)
+        .restart_rebuilt(4)
     }
 }
 
@@ -393,6 +413,12 @@ impl Store {
                     .read::<SaveData>(0)
                     .ok()
                     .filter(|data| data.tag == TAG)
+                    .or_else(|| {
+                        slots.read::<SaveData>(0).ok().filter(|data| data.tag == TAG_V10).map(SaveData::from_v10)
+                    })
+                    .or_else(|| {
+                        slots.read::<SaveData>(0).ok().filter(|data| data.tag == TAG_V9).map(SaveData::from_v9)
+                    })
                     .or_else(|| {
                         slots.read::<SaveDataV8>(0).ok().filter(|data| data.tag == TAG_V8).map(SaveData::from_v8)
                     })

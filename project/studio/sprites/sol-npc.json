@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "name": "sol-npc",
+  "image": "generated/sprites/sol-npc.png",
+  "frame": {
+    "width": 32,
+    "height": 32
+  },
+  "anchor": {
+    "x": 16,
+    "y": 32
+  },
+  "animations": [
+    {
+      "name": "lifeguard_idle",
+      "frames": [
+        {
+          "index": 0,
+          "duration": 32
+        },
+        {
+          "index": 1,
+          "duration": 24
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "lifeguard_talk",
+      "frames": [
+        {
+          "index": 2,
+          "duration": 6
+        },
+        {
+          "index": 3,
+          "duration": 6
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "dj_idle",
+      "frames": [
+        {
+          "index": 4,
+          "duration": 32
+        },
+        {
+          "index": 5,
+          "duration": 24
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "dj_talk",
+      "frames": [
+        {
+          "index": 6,
+          "duration": 6
+        },
+        {
+          "index": 7,
+          "duration": 6
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "surfer_idle",
+      "frames": [
+        {
+          "index": 8,
+          "duration": 32
+        },
+        {
+          "index": 9,
+          "duration": 24
+        }
+      ],
+      "loop": true
+    },
+    {
+      "name": "surfer_talk",
+      "frames": [
+        {
+          "index": 10,
+          "duration": 6
+        },
+        {
+          "index": 11,
+          "duration": 6
+        }
+      ],
+      "loop": true
+    }
+  ],
+  "palette": "generated/palettes/sol-life.png"
+}

@@ -21,6 +21,7 @@ mod save;
 mod screens;
 mod sound;
 mod splash;
+mod world_map;
 /// The studio levels' screen (Sol City, Ethereum City), drawn from their rooms: shared
 /// with the `sol-city` ROM.
 #[path = "sol_city/draw.rs"]
@@ -46,6 +47,8 @@ fn main(mut gba: agb::Gba) -> ! {
     let mut drawer: Option<Drawer> = None;
     // Blank frames still to go out after a drawer is dropped, before the next is built.
     let mut settling = 0u8;
+    // What a studio level's screen remembers while the pause menu has the picture.
+    let mut kept = studio_screen::Kept::default();
     // The studio's map, read once: Sol City's screen draws from it.
     let studio_world: &'static _ = Box::leak(boxed(data::world));
     // The tracker needs the mixer at 32768 Hz. The mixer comes before `Sfx`, which
@@ -71,6 +74,10 @@ fn main(mut gba: agb::Gba) -> ! {
         }
         music.play(&game, &mut mixer);
         mixer.frame();
+        // The mixer is fed again: the music comes back after a long fill muted it.
+        if let Some(Drawer::Studio(screen)) = &mut drawer {
+            screen.unmute_music();
+        }
 
         if events.contains(Events::SAVE) {
             store.save(&game);
@@ -87,6 +94,9 @@ fn main(mut gba: agb::Gba) -> ! {
         // fine on a level card, a clear screen or the pause menu.
         let want = Drawer::wanted(&game);
         if splash.is_none() && drawer.as_ref().is_some_and(|d| d.kind() != want) {
+            if let Some(Drawer::Studio(screen)) = &drawer {
+                kept = screen.kept();
+            }
             drawer = None;
             settling = 1;
         } else if splash.is_none() && drawer.is_none() && settling > 0 {
@@ -97,7 +107,11 @@ fn main(mut gba: agb::Gba) -> ! {
             art::flush_sprite_cache();
             drawer = Some(match want {
                 DrawerKind::Classic => Drawer::Classic(boxed(|| render::Renderer::new(&mut gfx))),
-                DrawerKind::Studio(theme) => Drawer::Studio(boxed(|| studio_screen::Screen::new(studio_world, theme))),
+                DrawerKind::Studio(theme) => {
+                    let mut screen = boxed(|| studio_screen::Screen::new(studio_world, theme));
+                    screen.restore(kept);
+                    Drawer::Studio(screen)
+                }
             });
         }
         if let Some(Drawer::Studio(screen)) = &mut drawer {
